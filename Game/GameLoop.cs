@@ -249,7 +249,7 @@ public class GameLoop
             {
                 await _pipeline.HandleNameRevealAsync(corin.Id, nameInput, GetDisplayName(corin));
             }
-            catch (HttpRequestException ex) { PrintError(ex.Message); }
+            catch (Exception ex) when (IsLlmTransportError(ex)) { PrintError(ex.Message); }
 
             await _playerStateManager.SetNameAsync(nameInput);
             await _playerStateManager.CompleteIntroAsync();
@@ -1015,7 +1015,7 @@ public class GameLoop
             {
                 // The pipeline prints the opener itself (??? prefix + thinking dots + streamed line).
                 try { await _pipeline.GenerateOpenerAsync(who.Id, GetDisplayName(who)); Console.WriteLine(); }
-                catch (HttpRequestException) { /* no opener */ }
+                catch (Exception ex) when (IsLlmTransportError(ex)) { /* no opener */ }
             }
 
             // Speaking with the gate sergeant clears you to pass into the city.
@@ -1047,14 +1047,14 @@ public class GameLoop
                     await _pipeline.HandleSilenceAsync(npc.Id, GetDisplayName(npc));
                     await PersistAsync();
                 }
-                catch (HttpRequestException ex) { PrintError(ex.Message); }
+                catch (Exception ex) when (IsLlmTransportError(ex)) { PrintError(ex.Message); }
                 continue;
             }
 
             if (input.Equals("leave", StringComparison.OrdinalIgnoreCase) ||
                 input.Equals("move", StringComparison.OrdinalIgnoreCase))
             {
-                await EndConversationAsync(npc, "The traveller broke off and walked away mid-conversation, leaving you where you stood.");
+                await EndConversationAsync(npc, LeaveNote(npc));
                 if (input.Equals("move", StringComparison.OrdinalIgnoreCase))
                 {
                     var loc = _locationRegistry.GetLocation(_gameStateManager.CurrentLocation);
@@ -1066,7 +1066,7 @@ public class GameLoop
             var cmd = await TryHandleCommandAsync(input, npc);
             if (cmd.Outcome == CommandOutcome.Quit)
             {
-                await EndConversationAsync(npc, "The traveller broke off and walked away mid-conversation, leaving you where you stood.");
+                await EndConversationAsync(npc, LeaveNote(npc));
                 await SaveAndQuitAsync(null);
                 Environment.Exit(0);
                 return;
@@ -1142,13 +1142,30 @@ public class GameLoop
                     }
                 }
             }
-            catch (HttpRequestException ex) { PrintError(ex.Message); }
+            catch (Exception ex) when (IsLlmTransportError(ex)) { PrintError(ex.Message); }
 
             Console.WriteLine();
         }
     }
 
     // ── Session management ────────────────────────────────────────────────────
+
+    // Recoverable model-call failures: Ollama errors, a timeout (HttpClient throws
+    // TaskCanceledException once its 600 s Timeout passes) or a stream dropped mid-reply
+    // (IOException). Report it and let the player carry on instead of crashing.
+    private static bool IsLlmTransportError(Exception ex) =>
+        ex is HttpRequestException or TaskCanceledException or IOException;
+
+    // How the NPC remembers the traveller leaving. `leave` is the only way a player can end a
+    // conversation, so recording it as walking off every time made every goodbye a snub. It's
+    // only rude if the NPC had just asked something and got no answer.
+    private string LeaveNote(NpcState npc)
+    {
+        var lastReply = _conversationTracker.GetConversationHistory(npc.Id).LastOrDefault()?.NpcResponse?.TrimEnd();
+        return !string.IsNullOrEmpty(lastReply) && lastReply.EndsWith('?')
+            ? "You asked the traveller something and they walked off without answering."
+            : "The traveller took their leave and went on their way.";
+    }
 
     private async Task EndConversationAsync(NpcState npc, string? mannerNote = null)
     {
@@ -1170,21 +1187,29 @@ public class GameLoop
         // Collection mode skips consolidation entirely so battery turns don't contaminate each other.
         if (npc.Tier == 1 && !_systemConfig.CollectionMode)
         {
-            var sessionMemories = await _npcMemoryManager.EndSessionAsync(
-                npc.Id,
-                _episodicCreator,
-                _workingMemoryManager,
-                _memoryConsolidator,
-                _gameStateManager.CurrentDay,
-                _systemConfig.LogMemory);
-
-            if (sessionMemories.Count > 0)
-                await _gossipService.PropagateAsync(
-                    npc, sessionMemories,
-                    _gameStateManager.CurrentLocation,
-                    _gameStateManager.CurrentHour,
+            // These make model calls; a timeout here used to crash the game on `leave`.
+            try
+            {
+                var sessionMemories = await _npcMemoryManager.EndSessionAsync(
+                    npc.Id,
+                    _episodicCreator,
+                    _workingMemoryManager,
+                    _memoryConsolidator,
                     _gameStateManager.CurrentDay,
-                    _systemConfig.LogGossip);
+                    _systemConfig.LogMemory);
+
+                if (sessionMemories.Count > 0)
+                    await _gossipService.PropagateAsync(
+                        npc, sessionMemories,
+                        _gameStateManager.CurrentLocation,
+                        _gameStateManager.CurrentHour,
+                        _gameStateManager.CurrentDay,
+                        _systemConfig.LogGossip);
+            }
+            catch (Exception ex) when (IsLlmTransportError(ex))
+            {
+                PrintError($"Couldn't finish {npc.Name}'s end-of-conversation memory work: {ex.Message}");
+            }
         }
 
         _workingMemoryManager.ClearWorkingMemory(npc.Id);

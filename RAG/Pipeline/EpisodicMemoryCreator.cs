@@ -52,10 +52,13 @@ public class EpisodicMemoryCreator : IEpisodicMemoryCreator
             You are forming a single episodic memory for {{npc.Name}} about an encounter
             with a traveller that just ended.
 
-            Write in {{npc.Name}}'s voice — first person, past tense.
-            The memory should feel like a genuine human recollection — specific enough
-            to be meaningful, vague enough to feel remembered rather than recorded.
-            Weave together the environment, what was learned, and how it felt.
+            Write in {{npc.Name}}'s voice — first person, past tense, plain words.
+            Use ONLY what is listed below: the environment notes, what was learned about the
+            traveller, and the emotional shifts. Do NOT invent anything else — no objects, places,
+            purchases, topics, events or feelings that aren't listed. If nobody's mood shifted,
+            don't claim one; if little was learned, the memory is short.
+            Keep it to 1-3 sentences. It should read like someone briefly recalling an encounter,
+            not a story.
 
             Respond with a JSON object only:
             {

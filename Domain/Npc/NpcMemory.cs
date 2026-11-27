@@ -38,6 +38,11 @@ public class NpcMemory
 	[JsonPropertyName("nature")]
 	public string Nature { get; set; } = MemoryNature.Fact;
 
+	// Who this came from, for hearsay (gossip). Null for things the NPC saw or was told
+	// directly. Lets the prompt say "Coll says…" instead of presenting a rumour as first-hand.
+	[JsonPropertyName("source")]
+	public string? Source { get; set; } = null;
+
 	// Set when claimed by an episodic memory
 	[JsonPropertyName("episode_id")]
 	public string? EpisodeId { get; set; } = null;

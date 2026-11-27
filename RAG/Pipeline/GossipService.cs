@@ -144,6 +144,7 @@ public class GossipService
                         DecayWeight     = original.DecayWeight,
                         Nature          = MemoryNature.Rumour,
                         Timestamp       = $"day-{currentDay}",
+                        Source          = source.Name,
                     };
 
                     // Route through AddMemory so hearsay gets dedup, the memory cap, and
@@ -206,25 +207,27 @@ public class GossipService
             _       => "acquaintances",
         };
 
-        var system = $"""
-            You are writing how {source.Name} tells {target.Name} about a traveller they just met.
-            Rephrase each memory as {source.Name} would naturally say it — brief, first-person retelling.
-            Their relationship: {trustDesc}.
-            {source.Name}'s current mood: {emotionSummary}.
-            Rules: one sentence per memory, no invented facts, output ONLY a valid JSON array of strings.
+        var system = $$"""
+            You are writing how {{source.Name}} tells {{target.Name}} about a traveller they just met.
+            Rephrase each memory as {{source.Name}} would naturally say it — brief, first-person retelling.
+            Their relationship: {{trustDesc}}.
+            {{source.Name}}'s current mood: {{emotionSummary}}.
+            Rules: one sentence per memory, no invented facts. Output ONLY a JSON object: {"lines": ["...", "..."]}.
             """;
 
-        var user = $"""
+        var user = $$"""
             Memories about the traveller:
-            {memoryList}
+            {{memoryList}}
 
-            Output a JSON array with exactly {memories.Count} strings.
+            Output {"lines": [...]} with exactly {{memories.Count}} strings.
             """;
 
         try
         {
-            var json = await _llm.GenerateJsonAsync(system, user);
-            return LlmJson.Deserialize<List<string>>(json) ?? FallbackRephrase(source, memories);
+            var json = await _llm.GenerateJsonAsync(system, user, schemaJson: JsonSchemas.StringLines);
+            var lines = LlmJson.ParseStrings(json);
+            // A count mismatch would pair retellings with the wrong originals' fidelity.
+            return lines != null && lines.Count == memories.Count ? lines : FallbackRephrase(source, memories);
         }
         catch
         {

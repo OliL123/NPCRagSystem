@@ -36,6 +36,14 @@ public class SystemConfig
 	// belief in gods" kept only 2/10 and the model filled the gap by inventing Greek gods.
 	// Starving a real lore question is worse than passing a few weak chunks. 0 disables.
 	public int RelevanceMinKeep { get; init; } = 3;
+
+	// Lore files kept out of NPC retrieval (file names in Data/Lore). They stay embedded in the
+	// cache, so removing a name here brings the file back without a re-embed.
+	// Stories_in_Construction_II is ~70% of the corpus and written as one outsider-scholar's
+	// first-person essay; in every NPC's context its voice drowned out their own. Temporary until
+	// the lore manifest tags each file by who would know it (then: scholars only).
+	public HashSet<string> ExcludedLoreFiles { get; init; } =
+		new(StringComparer.OrdinalIgnoreCase) { "Stories_in_Construction_II.txt" };
 	// Off by default — it adds a second full generation per reply, which is slow on a
 	// large primary model. Opt in at startup via the model picker. (settable, not init,
 	// so the picker can flip it.)
@@ -106,8 +114,27 @@ public class SystemConfig
 	// "Mornin', son" a turn later, so we widen it.
 	public float Temperature { get; init; } = 0.85f;
 	public float TopP { get; init; } = 0.9f;
-	public float RepeatPenalty { get; init; } = 1.15f;
+	// Softened from 1.15 (2026-11). A strong penalty over a wide window pushes plain words out
+	// in favour of fancier ones (the "unnecessarily dramatic" register) and likely penalises the
+	// end-of-message token that closes every earlier turn, which makes replies run on.
+	public float RepeatPenalty { get; init; } = 1.05f;
 	public int RepeatLastN { get; init; } = 320;
+
+	// ── Model limits ──────────────────────────────────────────────────────────
+	// Context window sent to Ollama on every call. Its default (4,096) is reached by a full NPC
+	// prompt plus history within a few turns, after which it silently drops the oldest messages.
+	// 8,192 fits an 8B model at Q4 on an 8 GB GPU.
+	public int ContextLength { get; init; } = 8192;
+
+	// Backstop on dialogue length in tokens. The real limit is the per-NPC sentence cap
+	// (PersonaBuilder.MaxSentences), applied while streaming; this only catches a reply that
+	// never finishes a sentence.
+	public int MaxReplyTokens { get; init; } = 220;
+
+	// Optional separate model for bookkeeping calls (memory extraction, consolidation, gossip,
+	// claim detection, HyDE). Null = use the dialogue model. Only worth setting when both models
+	// fit in VRAM at once; otherwise Ollama swaps them in and out on every turn.
+	public string? UtilityModel { get; init; } = null;
 
 	// ── Training-data capture ─────────────────────────────────────────────────
 	// When on, every dialogue turn (state + persona + context → reply) is logged to

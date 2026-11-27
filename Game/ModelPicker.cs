@@ -28,6 +28,9 @@ public static class ModelPicker
                     m.GetProperty("name").GetString() ?? "",
                     m.TryGetProperty("size", out var s) ? s.GetInt64() : 0))
                 .Where(m => !string.IsNullOrEmpty(m.Name))
+                // Embedding models (nomic-embed-text etc.) can't chat; offering one as an NPC voice
+                // only fails at the first line.
+                .Where(m => !m.Name.Contains("embed", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(m => m.Name)
                 .ToList();
         }
@@ -37,6 +40,15 @@ public static class ModelPicker
                 $"[yellow]Could not reach Ollama at {Markup.Escape(ollamaUrl)} — is it running? " +
                 $"Falling back to '{Markup.Escape(fallback)}'.[/]");
             return (fallback, null, new List<string>());
+        }
+
+        // NPCRAG_MODEL=<name> skips the interactive picker (scripted runs and tests, where there's
+        // no keyboard for the selection prompt). Self-critique and comparison stay off.
+        var forced = Environment.GetEnvironmentVariable("NPCRAG_MODEL");
+        if (!string.IsNullOrWhiteSpace(forced))
+        {
+            AnsiConsole.MarkupLine($"[dim]Model set by NPCRAG_MODEL: {Markup.Escape(forced)}[/]");
+            return (forced, null, new List<string>());
         }
 
         if (models.Count == 0)

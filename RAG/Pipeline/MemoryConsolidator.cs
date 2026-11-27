@@ -52,18 +52,18 @@ public class MemoryConsolidator : IMemoryConsolidator
                informative wording and use the HIGHEST fidelity of the merged group.
             2. Drop any new memory that is already covered by the existing memories list.
             3. Keep memories that add genuinely new information even if fidelity is low.
-            4. Return only the consolidated new memories (not the existing ones) as a JSON array.
-               If nothing survives consolidation, return: []
-               No preamble. JSON array only:
-               [
+            4. Return only the consolidated new memories (not the existing ones) as a JSON object.
+               If nothing survives consolidation, return: {"memories": []}
+               No preamble. JSON object only:
+               {"memories": [
                  { "content": "The traveller told me [fact]", "fidelity": 0.75 },
                  { "content": "The traveller seemed interested in [observation]", "fidelity": 0.40 }
-               ]
+               ]}
             """;
 
-        var userPrompt = "Consolidate the session memories. Return a JSON array or [].";
+        var userPrompt = "Consolidate the session memories. Return {\"memories\": [...]} or {\"memories\": []}.";
 
-        var raw = await _llm.GenerateJsonAsync(systemPrompt, userPrompt);
+        var raw = await _llm.GenerateJsonAsync(systemPrompt, userPrompt, schemaJson: JsonSchemas.ConsolidatedMemoryList);
 
         // Tolerates preamble, trailing prose and truncated arrays; an unparseable/empty reply
         // yields an empty list (nothing survived consolidation).

@@ -14,12 +14,16 @@ public class OllamaLlmService : ILlmService
 	private readonly string _model;
 	private readonly string _url;
 	private readonly LlmSamplingOptions? _sampling;
+	private readonly int _contextLength;
+	private readonly int _maxReplyTokens;
 
 	public OllamaLlmService(
 		HttpClient http,
 		string model = "llama3.1:8b",
 		string baseUrl = "http://localhost:11434",
-		LlmSamplingOptions? sampling = null)
+		LlmSamplingOptions? sampling = null,
+		int contextLength = 8192,
+		int maxReplyTokens = 0)
 	{
 		_http = http;
 		// Native Ollama chat endpoint. The OpenAI-compatible /v1/chat/completions
@@ -28,6 +32,8 @@ public class OllamaLlmService : ILlmService
 		_url = $"{baseUrl}/api/chat";
 		_model = model;
 		_sampling = sampling;
+		_contextLength = contextLength;
+		_maxReplyTokens = maxReplyTokens;
 	}
 
 	// ── Standard generation ───────────────────────────────────────────────────
@@ -49,9 +55,11 @@ public class OllamaLlmService : ILlmService
 	public async Task<string> GenerateJsonAsync(
 		string systemPrompt,
 		string userPrompt,
-		int numKeep = 80)
+		int numKeep = 80,
+		string? schemaJson = null)
 	{
-		var body = BuildRequestBody(systemPrompt, userPrompt, stream: false, jsonMode: true, numKeep: numKeep);
+		var body = BuildRequestBody(systemPrompt, userPrompt, stream: false, jsonMode: true, numKeep: numKeep,
+			schemaJson: schemaJson);
 		return await PostAndExtractAsync(body);
 	}
 
@@ -70,7 +78,9 @@ public class OllamaLlmService : ILlmService
 			Content = new StringContent(body, Encoding.UTF8, "application/json")
 		};
 
-		var response = await _http.SendAsync(
+		// Disposed when the caller stops enumerating (e.g. the sentence cap breaks out early),
+		// which closes the connection and makes Ollama stop generating.
+		using var response = await _http.SendAsync(
 			request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
 		if (!response.IsSuccessStatusCode)
@@ -124,7 +134,8 @@ public class OllamaLlmService : ILlmService
 		bool stream,
 		bool jsonMode = false,
 		int numKeep = 80,
-		IReadOnlyList<ChatMessage>? history = null)
+		IReadOnlyList<ChatMessage>? history = null,
+		string? schemaJson = null)
 	{
 		// system, then prior turns as real chat messages, then the new user message. Passing
 		// history as structured turns (not text in the system prompt) stops weaker models
@@ -142,6 +153,13 @@ public class OllamaLlmService : ILlmService
 		// params are applied to dialogue only (not JSON mode), so utility/structured calls
 		// stay on Ollama defaults and aren't destabilised by a higher temperature.
 		var options = new Dictionary<string, object?> { ["num_keep"] = numKeep };
+
+		// Context window. Without this Ollama falls back to its default (4,096), which a full
+		// NPC prompt plus history reaches within a few turns — and it then silently drops the
+		// oldest messages. Sent on EVERY call, JSON included: Ollama reloads the model whenever
+		// num_ctx changes between requests, so all calls must agree on one value.
+		if (_contextLength > 0) options["num_ctx"] = _contextLength;
+
 		if (!jsonMode && _sampling != null)
 		{
 			options["temperature"] = _sampling.Temperature;
@@ -149,6 +167,10 @@ public class OllamaLlmService : ILlmService
 			options["repeat_penalty"] = _sampling.RepeatPenalty;
 			options["repeat_last_n"] = _sampling.RepeatLastN;
 		}
+
+		// Hard backstop on dialogue length. The real cap is the sentence limit applied while
+		// streaming (RagPipeline); this only stops a reply that never ends a sentence.
+		if (!jsonMode && _maxReplyTokens > 0) options["num_predict"] = _maxReplyTokens;
 
 		var body = new Dictionary<string, object?>
 		{
@@ -158,7 +180,20 @@ public class OllamaLlmService : ILlmService
 			["options"] = options
 		};
 
-		if (jsonMode) body["format"] = "json";
+		// A schema constrains the reply to an exact shape (Ollama structured outputs); plain
+		// "json" only guarantees some JSON object, whose keys the model picks itself.
+		if (jsonMode)
+		{
+			if (!string.IsNullOrWhiteSpace(schemaJson))
+			{
+				using var schemaDoc = JsonDocument.Parse(schemaJson);
+				body["format"] = schemaDoc.RootElement.Clone();
+			}
+			else
+			{
+				body["format"] = "json";
+			}
+		}
 
 		// Disable "thinking" on reasoning models (Qwen3/3.5, DeepSeek-R1, QwQ, Magistral …).
 		// Their reasoning streams in a separate `thinking` field we don't display, so leaving it

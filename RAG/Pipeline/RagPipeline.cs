@@ -145,16 +145,10 @@ public class RagPipeline
 			_conversationTracker.EvaluatePlayerBehaviour(npcId, plainEmbedding);
 
 		// ── Retrieval ─────────────────────────────────────────────────────────
-		var retrievedChunks = await RetrieveAsync(userQuery, queryEmbedding, topics);
-
-		if (retrievedChunks.Count == 0)
-		{
-			// Narration, not dialogue — printed here because the caller discards
-			// the return value, but kept out of conversation history
-			var fallback = $"{npc.Name} stares at you blankly.";
-			Console.WriteLine($"\n{fallback}");
-			return fallback;
-		}
+		// No relevant lore is fine: the NPC still has their persona and memories, and no lore beats
+		// wrong lore. (This used to end the turn with "stares at you blankly" — the NPC couldn't
+		// speak at all without retrieved passages.)
+		var retrievedChunks = await RetrieveAsync(userQuery, queryEmbedding, topics, complexity);
 
 		// ── Claim detection ───────────────────────────────────────────────────
 		_pendingConstraint = null;
@@ -182,6 +176,8 @@ public class RagPipeline
 
 		// Prior turns go to the model as real chat messages, not text in the system prompt.
 		var historyMessages = BuildTurnMessages(npc);
+		// Decided by code from the NPC's state; stated in the prompt and enforced as a hard cut.
+		var maxSentences = PersonaBuilder.MaxSentences(npc, BuildWorld());
 		// Count of PRIOR turns (before this one is appended to history below) — a clean 0-based
 		// turn ordinal: 0 for a fresh conversation, resets when the history is cleared. Do NOT use
 		// historyMessages.Count here: that's a message count (2 per turn plus a trailing world note),
@@ -196,7 +192,7 @@ public class RagPipeline
 			// accepted response. A rejected draft is never shown — no double responses.
 			var validated = await GenerateValidatedAsync(
 				npc.Name, dynamicPersona, contextBlock, systemPrompt, userQuery, numKeep, historyMessages);
-			response = StripEndMarker(validated, out var endedByToken);
+			response = SentenceLimiter.Trim(StripEndMarker(validated, out var endedByToken), maxSentences);
 			_lastReplyEnded = endedByToken;
 			await TypeOutAsync(response);
 			Console.WriteLine();
@@ -205,7 +201,8 @@ public class RagPipeline
 		{
 			// No critique — stream live as the NPC "speaks". GenerateResponseAsync suppresses
 			// and strips the <END> control token and sets _lastReplyEnded.
-			response = await GenerateResponseAsync(systemPrompt, userQuery, numKeep, withPacing: true, historyMessages);
+			response = await GenerateResponseAsync(systemPrompt, userQuery, numKeep, withPacing: true, historyMessages,
+				maxSentences);
 		}
 
 		// Involuntary close — the NPC is too angry or disgusted to keep talking.
@@ -300,7 +297,8 @@ public class RagPipeline
 
 		PrintNpcPrefix(displayName ?? npc.Name);
 		var response = await GenerateResponseAsync(
-			systemPrompt, "[silence]", numKeep, withPacing: true, BuildTurnMessages(npc));
+			systemPrompt, "[silence]", numKeep, withPacing: true, BuildTurnMessages(npc),
+			maxSentences: Math.Min(2, PersonaBuilder.MaxSentences(npc, BuildWorld())));
 		Console.WriteLine();
 
 		// Low-fidelity memory — the NPC noticed the player went quiet
@@ -431,7 +429,8 @@ public class RagPipeline
 
 		PrintNpcPrefix(displayName ?? npc.Name);
 		var response = await GenerateResponseAsync(
-			systemPrompt, playerTurn, systemPrompt.Length / 4, withPacing: true, BuildTurnMessages(npc));
+			systemPrompt, playerTurn, systemPrompt.Length / 4, withPacing: true, BuildTurnMessages(npc),
+			maxSentences: 2);
 		Console.WriteLine();
 
 		_conversationTracker.AddConversationTurn(npcId, playerTurn, response);
@@ -498,7 +497,8 @@ public class RagPipeline
 	private async Task<List<DocumentChunk>> RetrieveAsync(
 		string userQuery,
 		float[] queryEmbedding,
-		List<Topic> topics)
+		List<Topic> topics,
+		QueryComplexity complexity = QueryComplexity.Simple)
 	{
 		// Topic filtering — top 3 topics cast wide enough net for multi-dimensional
 		// queries while excluding clearly irrelevant chunks
@@ -521,8 +521,12 @@ public class RagPipeline
 
 		// Never starve a genuine lore question. vectorResults is already ordered by score, so this
 		// restores the best few when the floor was too aggressive for this query's distribution.
+		// Only for lore-ish (Medium/Complex) queries: applied to everything, it forced three weak
+		// passages into small talk ("hello" arrived with architecture attached), and since one
+		// scholarly book dominated the pool, its voice leaked into every NPC.
 		var rescued = 0;
-		if (_systemConfig.RelevanceMinKeep > 0 && flooredResults.Count < _systemConfig.RelevanceMinKeep)
+		if (_systemConfig.RelevanceMinKeep > 0 && complexity != QueryComplexity.Simple
+			&& flooredResults.Count < _systemConfig.RelevanceMinKeep)
 		{
 			var target = Math.Min(_systemConfig.RelevanceMinKeep, vectorResults.Count);
 			rescued = target - flooredResults.Count;
@@ -597,7 +601,7 @@ public class RagPipeline
 				[CRITICAL FORMATTING RULES]
 				- SPEAK ONLY IN THE FIRST PERSON AS {npc.Name}.
 				{dialogueRule}
-				- Keep your response to 2-4 sentences — fewer when your mood or state calls for it.
+				- {SentenceRule(PersonaBuilder.MaxSentences(npc, BuildWorld()))}
 
 				[WHAT YOU KNOW]
 				- Speak freely as yourself about ordinary, PUBLIC things: your work, your trade, your day, your opinions, the people and places anyone in your position would openly talk about. You do not need a source to talk about your own world.
@@ -644,14 +648,17 @@ public class RagPipeline
 		var stateBlock = PersonaBuilder.BuildCurrentState(npc, BuildWorld());
 		var stateSection = !string.IsNullOrEmpty(stateBlock) ? $"\n\n{stateBlock}" : "";
 
+		// No retrieved lore → no Context section at all (an empty heading invites the model to
+		// fill it in).
+		var contextSection = !string.IsNullOrWhiteSpace(contextBlock)
+			? $"\n\nContext:\n{contextBlock}"
+			: "";
+
 		var systemPrompt =
 			$"""
 			{stablePrefix}
 			{workingMemoryBlock}
-			{constraintBlock}
-
-			Context:
-			{contextBlock}
+			{constraintBlock}{contextSection}
 			{stateSection}
 			""";
 
@@ -676,9 +683,18 @@ public class RagPipeline
 		var w = BuildWorld();
 		msgs.Add(new ChatMessage("system",
 			$"[RIGHT NOW: it is {w.TimeLabel} ({w.Hour:D2}:{w.Minute:D2}) on {w.DayOfWeek}, {w.Season}; {w.Weather}. " +
-			"Stay anchored to this hour, and let how you feel right now (described above) drive your tone and length.]"));
+			"Stay anchored to this hour, and let how you feel right now (described above) drive your tone. " +
+			SentenceRule(PersonaBuilder.MaxSentences(npc, w)) + "]"));
 		return msgs;
 	}
+
+	// The reply-length instruction for a given cap. The cap itself is enforced in code; this is so
+	// the model plans a reply that fits instead of getting cut off mid-thought.
+	private static string SentenceRule(int maxSentences) => maxSentences switch
+	{
+		<= 1 => "Say ONE sentence at most — a few words is fine.",
+		_    => $"Say at most {maxSentences} sentences. Fewer is fine.",
+	};
 
 	// ── Response generation ───────────────────────────────────────────────────
 
@@ -882,7 +898,8 @@ public class RagPipeline
 		// still unknown) followed by the live "thinking" dots while the model works, then the
 		// streamed opener — so an NPC speaking first looks the same as one replying.
 		PrintNpcPrefix(displayName ?? npc.Name);
-		var opener = await GenerateResponseAsync(systemPrompt, "(The traveller approaches.)", systemPrompt.Length / 4, withPacing: true);
+		var opener = await GenerateResponseAsync(systemPrompt, "(The traveller approaches.)", systemPrompt.Length / 4, withPacing: true,
+			maxSentences: 2);
 
 		// Record the opener as the first turn so the NPC's next reply builds on it (and doesn't
 		// greet again). The synthetic player side reads naturally in the history block.
@@ -897,12 +914,14 @@ public class RagPipeline
 		string userQuery,
 		int numKeep,
 		bool withPacing,
-		IReadOnlyList<ChatMessage>? history = null)
+		IReadOnlyList<ChatMessage>? history = null,
+		int maxSentences = 0)
 	{
 		if (!_outputConfig.UseStreaming)
 		{
 			var generated = await _llm.GenerateAsync(systemPrompt, userQuery, numKeep, history);
 			var cleanedNS = StripStageDirections(StripWrappingQuotes(StripEndMarker(generated, out var endedNS)), _systemConfig.UseStageDirections);
+			cleanedNS = SentenceLimiter.Trim(cleanedNS, maxSentences);
 			_lastReplyEnded = endedNS;
 			WriteActionColored(cleanedNS, _systemConfig.UseStageDirections);
 			Console.WriteLine();
@@ -912,6 +931,7 @@ public class RagPipeline
 		var fullResponse = new StringBuilder();
 		int printed = 0;   // chars of the cleaned/renderable output already shown
 		bool ended = false;
+		bool capped = false;   // stopped at the sentence limit
 		bool inAction = false;  // tracks *…* spans across stream chunks so they render dim
 
 		// Print a chunk, dimming text inside *asterisk* action spans when stage directions are on.
@@ -962,6 +982,21 @@ public class RagPipeline
 			// Show the renderable prefix — stage directions removed, wrapping quote dropped,
 			// partial end-token / unclosed action held back — pacing only on new output.
 			var disp = RenderableSoFar(s, _systemConfig.UseStageDirections);
+
+			// Sentence cap: once the limit is reached, show up to the end of that sentence and
+			// stop generating (leaving the loop closes the stream, which aborts the model).
+			if (maxSentences > 0)
+			{
+				var capAt = SentenceLimiter.EndOfSentences(disp, maxSentences, atEnd: false);
+				if (capAt >= 0)
+				{
+					if (capAt > printed) Emit(disp[printed..capAt]);
+					printed = capAt;
+					capped = true;
+					break;
+				}
+			}
+
 			if (disp.Length > printed)
 			{
 				Emit(disp[printed..]);
@@ -982,7 +1017,7 @@ public class RagPipeline
 		}
 
 		// Flush whatever's left renderable when the stream ended without an end-token.
-		if (!ended)
+		if (!ended && !capped)
 		{
 			var disp = RenderableSoFar(fullResponse.ToString(), _systemConfig.UseStageDirections);
 			if (disp.Length > printed) Emit(disp[printed..]);
@@ -995,7 +1030,10 @@ public class RagPipeline
 		var full = fullResponse.ToString();
 		int cut = IndexOfEndMark(full);
 		var body = cut >= 0 ? full[..cut] : full;
-		return StripStageDirections(StripWrappingQuotes(body), _systemConfig.UseStageDirections);
+		// Trimmed here too, so the reply stored in history (and in the training log) is exactly
+		// what the player saw — a long reply in history is what teaches the next one to run long.
+		var cleaned = StripStageDirections(StripWrappingQuotes(body), _systemConfig.UseStageDirections);
+		return SentenceLimiter.Trim(cleaned, maxSentences);
 	}
 
 	// Cycling "." → ".." → "..." after the NPC prefix until the first token lands.

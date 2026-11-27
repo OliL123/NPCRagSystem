@@ -20,6 +20,8 @@ public class NpcMemoryManager : INpcMemoryManager
 	private const int MemoryHardCap = 15;
 	private const float SuspectFidelityFloor = 0.3f;
 	private const float EpisodicAnchorBonus = 0.5f;
+	private const float ReinforcementStabilityGain = 1.25f;
+	private const float MaxDecayWeight = 5f;
 
 	public NpcMemoryManager(INpcRegistry registry)
 	{
@@ -262,6 +264,16 @@ public class NpcMemoryManager : INpcMemoryManager
 			consolidated = await consolidator.ConsolidateAsync(
 				npc.Name, sessionMemories, existingMemories);
 
+			// An empty result would delete every memory from this session. That is far more
+			// often a failed or malformed reply than a genuine "everything was a duplicate", and
+			// keeping a duplicate is harmless (AddMemory dedups) while losing the session is not.
+			if (consolidated.Count == 0)
+			{
+				if (logMemory)
+					ConsoleEx.Dim($"[memory] consolidation returned nothing for {npc.Name} — keeping the {sessionMemories.Count} originals");
+				consolidated = sessionMemories;
+			}
+
 			// Swap out session memories for their consolidated versions
 			foreach (var old in sessionMemories)
 				npc.OrphanMemories.Remove(old);
@@ -307,6 +319,16 @@ public class NpcMemoryManager : INpcMemoryManager
 				{
 					best.memory.Fidelity = Math.Min(best.memory.Fidelity + dropped.Fidelity * 0.25f, 0.95f);
 					best.memory.InitialFidelity = best.memory.Fidelity;
+
+					// Restart the forgetting clock from today. Decay is computed from InitialFidelity
+					// and the timestamp, so keeping the old timestamp re-applied every elapsed day to
+					// the boosted value and left the memory WEAKER than if it had never been reinforced.
+					best.memory.Timestamp = $"day-{currentDay}";
+
+					// Spacing effect: a fact met again is forgotten more slowly next time.
+					// (DecayWeight <= 0 means permanent — leave those alone.)
+					if (best.memory.DecayWeight > 0f)
+						best.memory.DecayWeight = Math.Min(best.memory.DecayWeight * ReinforcementStabilityGain, MaxDecayWeight);
 
 					if (logMemory)
 					{

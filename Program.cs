@@ -135,13 +135,21 @@ try
         ? new TrainingDataLogger(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "training", "training_log.jsonl"))
         : null;
 
-    var llm = new OllamaLlmService(http, selectedModel, OLLAMA_URL, sampling);
+    var ctx = systemConfig.ContextLength;
+    var maxReply = systemConfig.MaxReplyTokens;
+    var llm = new OllamaLlmService(http, selectedModel, OLLAMA_URL, sampling, ctx, maxReply);
     compareLlms = compareModels
-        .Select(m => (name: m, llm: (ILlmService)new OllamaLlmService(http, m, OLLAMA_URL, sampling)))
+        .Select(m => (name: m, llm: (ILlmService)new OllamaLlmService(http, m, OLLAMA_URL, sampling, ctx, maxReply)))
         .ToList();
     var critiqueLlm = critiqueModel != null
-        ? new OllamaLlmService(http, critiqueModel, OLLAMA_URL, sampling)
+        ? new OllamaLlmService(http, critiqueModel, OLLAMA_URL, sampling, ctx, maxReply)
         : llm;
+
+    // Bookkeeping calls (memory, gossip, claim detection, HyDE) — the dialogue model unless a
+    // separate utility model is configured. Their JSON is schema-enforced either way.
+    ILlmService utilityLlm = string.IsNullOrWhiteSpace(systemConfig.UtilityModel)
+        ? llm
+        : new OllamaLlmService(http, systemConfig.UtilityModel, OLLAMA_URL, sampling, ctx, maxReply);
     var loreData = new InMemoryLoreData();
     var topicClassifier = new TopicClassifier(entityRegistry);
     var bm25 = new BM25Index();
@@ -150,15 +158,15 @@ try
     var crossEncoder = new LlmRerankerService(critiqueLlm);
     var reranker = new Reranker(crossEncoder, bm25);
     var chunkCompressor = new ChunkCompressor(bm25);
-    var hyde = new HyDEGenerator(llm, embeddingService);
+    var hyde = new HyDEGenerator(utilityLlm, embeddingService);
     var mmr = new MMRSelector();
-    var conversationMemory = new ConversationMemoryCreator(llm);
-    episodicCreator = new EpisodicMemoryCreator(llm);
-    memoryConsolidator = new MemoryConsolidator(llm);
-    var scarTissueCompressor = new ScarTissueCompressor(llm);
+    var conversationMemory = new ConversationMemoryCreator(utilityLlm);
+    episodicCreator = new EpisodicMemoryCreator(utilityLlm);
+    memoryConsolidator = new MemoryConsolidator(utilityLlm);
+    var scarTissueCompressor = new ScarTissueCompressor(utilityLlm);
     var selfCritiqueService = new SelfCritiqueService(critiqueLlm);
-    gossipService = new GossipService(llm, npcRegistry, npcMemoryManager, locationRegistry, pendingGossipStore);
-    var claimDetector = new ClaimDetector(llm);
+    gossipService = new GossipService(utilityLlm, npcRegistry, npcMemoryManager, locationRegistry, pendingGossipStore);
+    var claimDetector = new ClaimDetector(utilityLlm);
 
     // ── Ingestion ─────────────────────────────────────────────────────────────
     Console.WriteLine("Loading documents...");
@@ -174,18 +182,23 @@ try
     var embeddingCacheKey = $"{EMBEDDING_MODEL}+taskprefix-v1";
     var cached = await ChunkEmbeddingCache.TryLoadAsync(cachePath, lorePath, embeddingCacheKey);
 
+    // Everything is embedded and cached; excluded files are only left out of the search indexes,
+    // so un-excluding one needs no re-embed.
+    bool Searchable(DocumentChunk c) => !systemConfig.ExcludedLoreFiles.Contains(c.SourceTxtFile);
+
     if (cached != null)
     {
         allChunks = cached;
 
-        foreach (var chunk in allChunks)
+        foreach (var chunk in allChunks.Where(Searchable))
         {
             loreData.Add(chunk);
             bm25.IndexChunk(chunk);
         }
 
         bm25.Build();
-        Console.WriteLine($"Ready. {loreData.Count} chunks loaded from cache.\n");
+        Console.WriteLine($"Ready. {loreData.Count} chunks loaded from cache" +
+            (loreData.Count < allChunks.Count ? $" ({allChunks.Count - loreData.Count} excluded)" : "") + ".\n");
     }
     else
     {
@@ -213,8 +226,11 @@ try
             allChunks[i].Tags = entityRegistry.GetTopicsForText(allChunks[i].ChunkContent);
             var contextualised = $"Document: {allChunks[i].SourceTxtFile}\n\n{allChunks[i].ChunkContent}";
             allChunks[i].Embedding = await embeddingService.GetEmbeddingAsync(contextualised, isDocument: true);
-            loreData.Add(allChunks[i]);
-            bm25.IndexChunk(allChunks[i]);
+            if (Searchable(allChunks[i]))
+            {
+                loreData.Add(allChunks[i]);
+                bm25.IndexChunk(allChunks[i]);
+            }
             Console.Write(i % 10 == 9 ? $" {i + 1}\n" : ".");
         }
 

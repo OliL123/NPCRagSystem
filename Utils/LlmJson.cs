@@ -47,11 +47,46 @@ public static class LlmJson
             try
             {
                 using var doc = JsonDocument.Parse(candidate);
-                return parse(doc.RootElement);
+                return parse(UnwrapList(doc.RootElement));
             }
             catch { /* try the repaired form, else fall through to empty */ }
         }
         return new List<T>();
+    }
+
+    // Ollama's JSON mode forces an object root, so a list arrives wrapped: {"memories": [...]}
+    // (or, without a schema, under whatever key the model invents). If the root is an object
+    // whose only array-valued property is that list, return the array; otherwise the root
+    // unchanged, so a genuine single item ({"content": ...}) still parses as before.
+    public static JsonElement UnwrapList(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object) return root;
+
+        JsonElement? onlyArray = null;
+        foreach (var prop in root.EnumerateObject())
+        {
+            if (prop.Value.ValueKind != JsonValueKind.Array) continue;
+            if (onlyArray != null) return root;   // more than one list: ambiguous, leave it
+            onlyArray = prop.Value;
+        }
+        return onlyArray ?? root;
+    }
+
+    // Pull a list of strings out of a reply shaped {"lines": [...]} (or a bare array).
+    public static List<string>? ParseStrings(string raw)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(Extract(raw));
+            var list = UnwrapList(doc.RootElement);
+            if (list.ValueKind != JsonValueKind.Array) return null;
+            return list.EnumerateArray()
+                .Where(e => e.ValueKind == JsonValueKind.String)
+                .Select(e => e.GetString() ?? string.Empty)
+                .Where(s => s.Length > 0)
+                .ToList();
+        }
+        catch { return null; }
     }
 
     // Extract + deserialise to T, tolerating preamble/suffix. Returns default(T) on failure.

@@ -54,9 +54,9 @@ public class ConversationMemoryCreator : IConversationMemoryCreator
               • Things they said that were clearly a joke or bravado
               • Direct accusations they made against you
 
-            ── WHAT TO IGNORE (respond with []) ─────────────────────────────────────────
+            ── WHAT TO IGNORE (respond with {"memories": []}) ───────────────────────────
             The NPC response is context only — do NOT extract from it.
-            Respond with an empty array [] for any of these:
+            Respond with {"memories": []} for any of these:
               • Greetings, pleasantries ("How are you?", "Nice to meet you")
               • Questions that reveal nothing about the traveller ("What do you do?",
                 "How many letters in strawberry?", "What time is it?")
@@ -66,23 +66,23 @@ public class ConversationMemoryCreator : IConversationMemoryCreator
               • Anything already in the existing memories list above
 
             ── EXAMPLES ────────────────────────────────────────────────────────────────
-            Traveller: "How are you?" → []
-            Traveller: "What do you do?" → []
-            Traveller: "It's morning." → []
-            Traveller: "Interesting." → []
+            Traveller: "How are you?" → {"memories": []}
+            Traveller: "What do you do?" → {"memories": []}
+            Traveller: "It's morning." → {"memories": []}
+            Traveller: "Interesting." → {"memories": []}
             Traveller: "I came south from Carvallen last week." →
-              [{"content": "The traveller came south from Carvallen recently.", "fidelity": 0.75, "nature": "fact"}]
+              {"memories": [{"content": "The traveller came south from Carvallen recently.", "fidelity": 0.75, "nature": "fact"}]}
             Traveller: "I used to be a soldier." →
-              [{"content": "The traveller claims to have been a soldier.", "fidelity": 0.55, "nature": "claim"}]
+              {"memories": [{"content": "The traveller claims to have been a soldier.", "fidelity": 0.55, "nature": "claim"}]}
             Traveller: "I can lift a horse." →
-              [{"content": "The traveller claims they can lift a horse.", "fidelity": 0.20, "nature": "joke"}]
+              {"memories": [{"content": "The traveller claims they can lift a horse.", "fidelity": 0.20, "nature": "joke"}]}
 
             ── FORMAT ──────────────────────────────────────────────────────────────────
-            If nothing worth storing: respond with an empty array []
-            Otherwise respond with a JSON array only — no preamble, no explanation:
-            [
+            If nothing worth storing: respond with {"memories": []}
+            Otherwise respond with a JSON object only — no preamble, no explanation:
+            {"memories": [
               { "content": "The traveller told me [fact]", "fidelity": 0.75, "nature": "fact" }
-            ]
+            ]}
             Nature values: "fact" | "claim" | "joke" | "deduction" | "accusation"
             Fidelity bands:
               fact/accusation: 0.65–0.85 | claim/deduction: 0.35–0.65 | joke: 0.15–0.40
@@ -96,10 +96,10 @@ public class ConversationMemoryCreator : IConversationMemoryCreator
             {npc.Name}'s response (context only — do not extract from this): "{npcResponse}"
 
             Does the traveller's message reveal anything meaningful about who they are?
-            Respond with an empty array [] or a JSON array of memories only.
+            Respond with {"memories": []} or {"memories": [...]} only.
             """;
 
-		var raw = await _llm.GenerateJsonAsync(systemPrompt, userPrompt);
+		var raw = await _llm.GenerateJsonAsync(systemPrompt, userPrompt, schemaJson: JsonSchemas.MemoryList);
 
 		// Tolerates preamble, trailing prose and truncated arrays; an unparseable/empty/"NONE"
 		// reply yields an empty list (no memories stored this turn).

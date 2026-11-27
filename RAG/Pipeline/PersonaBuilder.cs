@@ -14,6 +14,12 @@ public static class PersonaBuilder
 	private const int EpisodicCap = 3;
 	private const int SuspectCap  = 3;
 
+	// Player-memory fidelity bands: above Clear it's stated plainly, between Faint and Clear
+	// it's offered as a hazy recollection, at or below Faint it's left out (scar-tissue
+	// compression gathers those up).
+	private const float ClearMemoryFloor = 0.5f;
+	private const float FaintMemoryFloor = 0.3f;
+
 	// ── Relative-time phrasing ───────────────────────────────────────────────
 	// A memory authored with a {when}/{When} token gets the literal recency filled in
 	// at render time from the game clock, so "last night" becomes "three nights ago" as
@@ -130,11 +136,12 @@ public static class PersonaBuilder
 			.Where(m => m.Fidelity > 0.5f)
 			.ToList();
 
-		// B9 — probabilistic injection for mid-range fidelity memories (0.3–0.5), then
-		// keep the most relevant to the current query.
-		var rng = Random.Shared;
+		// Mid-fidelity memories (0.3–0.5) used to be included by a random roll each turn, so a fact
+		// could be known on one line and gone the next. Now they're always included (relevance
+		// ranking still caps the count) and rendered as vague recollections below — a fading
+		// memory blurs instead of flickering.
 		var orphanMemories = RankCap(npc.OrphanMemories
-			.Where(m => m.Fidelity > 0.5f || rng.NextSingle() < m.Fidelity)
+			.Where(m => m.Fidelity > FaintMemoryFloor)
 			.ToList(), OrphanCap, "orphan", m => m.Id);
 
 		var episodicMemories = RankCap(npc.EpisodicMemories
@@ -156,15 +163,37 @@ public static class PersonaBuilder
 			var accusations  = orphanMemories.Where(m => m.Nature == MemoryNature.Accusation).ToList();
 			var jokes        = orphanMemories.Where(m => m.Nature == MemoryNature.Joke).ToList();
 			var claims       = orphanMemories.Where(m => m.Nature == MemoryNature.Claim).ToList();
+			var rumours      = orphanMemories.Where(m => m.Nature == MemoryNature.Rumour).ToList();
 			var other        = orphanMemories.Where(m => m.Nature != MemoryNature.Accusation
 			                                          && m.Nature != MemoryNature.Joke
-			                                          && m.Nature != MemoryNature.Claim).ToList();
+			                                          && m.Nature != MemoryNature.Claim
+			                                          && m.Nature != MemoryNature.Rumour).ToList();
+			var clear = other.Where(m => m.Fidelity > ClearMemoryFloor).ToList();
+			var faint = other.Where(m => m.Fidelity <= ClearMemoryFloor).ToList();
 
-			if (other.Count > 0)
+			if (clear.Count > 0)
 			{
 				persona.Append("\n\nThings you remember about this particular traveller:\n");
-				foreach (var m in other)
+				foreach (var m in clear)
 					persona.Append($"- {m.Content}\n");
+			}
+
+			if (faint.Count > 0)
+			{
+				persona.Append("\n\nThings you only vaguely remember about this traveller — the details have gone hazy, so don't state them with confidence:\n");
+				foreach (var m in faint)
+					persona.Append($"- {m.Content}\n");
+			}
+
+			// Hearsay — never presented as first-hand. Without this an NPC who had never met the
+			// traveller would talk as if they had.
+			if (rumours.Count > 0)
+			{
+				persona.Append("\n\nThings you've heard about this traveller from other people — hearsay, not something you saw yourself. If it comes up, say who told you:\n");
+				foreach (var m in rumours)
+					persona.Append(string.IsNullOrWhiteSpace(m.Source)
+						? $"- Someone said: {m.Content}\n"
+						: $"- {m.Source} told you: {m.Content}\n");
 			}
 
 			if (claims.Count > 0)
@@ -308,15 +337,13 @@ public static class PersonaBuilder
 		// answer, idle chatter is brushed off, and urgent/important input or high trust breaks
 		// through. Leads the block below (first point = strongest) so it actually shapes the reply.
 		string? busyLine = null;
-		if (world != null)
+		var activity = CurrentActivity(npc, world);
+		if (activity != null)
 		{
-			var dow = WorldContext.DayOfWeekIndex(world.GameDay);
-			var block = npc.Schedule.FirstOrDefault(s => s.AppliesToHour(world.Hour) && s.AppliesToDay(dow));
-			if (block != null && !string.IsNullOrWhiteSpace(block.Activity))
-				busyLine = $"You are busy {block.Activity} right now and cannot stop for long: "
-					+ "answer a genuinely quick question in a line and get back to it, brush off idle chatter by "
-					+ "telling them plainly you are busy and to find you later, and only truly set the work aside if "
-					+ "what they say is urgent or important, or comes from someone you already trust";
+			busyLine = $"You are busy {activity} right now and cannot stop for long: "
+				+ "answer a genuinely quick question in a line and get back to it, brush off idle chatter by "
+				+ "telling them plainly you are busy and to find you later, and only truly set the work aside if "
+				+ "what they say is urgent or important, or comes from someone you already trust";
 		}
 
 		if (items.Count == 0 && looseLips < 0.6f && busyLine == null)
@@ -335,6 +362,38 @@ public static class PersonaBuilder
 			sb.Append("\n- Your usual discretion is slipping — you may let something slip that you would normally keep to yourself.");
 
 		return sb.ToString();
+	}
+
+	// ── Reply length ────────────────────────────────────────────────────────
+	// The most sentences this NPC may say this turn, decided by code from their state rather
+	// than left to the model (which underplays tiredness and anger, and lets replies snowball).
+	// Enforced as a hard cut while streaming; also stated in the prompt so the model aims for it.
+	public static int MaxSentences(NpcState npc, WorldContext? world = null)
+	{
+		if (npc.Nonverbal) return 2;
+
+		var e = npc.EmotionalState;
+		var p = npc.PhysicalState;
+		var r = npc.PlayerRelationship;
+
+		// Strongest state that makes someone say as little as possible.
+		var overwhelm = new[] { p.Exhaustion, e.Anger, e.Grief, e.Fear, p.Pain, p.Illness, e.Disgust }.Max();
+
+		if (overwhelm >= 0.8f) return 1;                         // exhausted, furious, terrified…
+		if (CurrentActivity(npc, world) != null) return 2;       // mid-task
+		if (overwhelm >= 0.6f || e.Suspicion >= 0.6f || e.Anxiety >= 0.8f
+			|| r.PlayerErraticBehaviour >= 0.6f) return 2;      // wary, on edge
+		if (r.TrustPlayer >= 0.4f) return 4;                    // at ease with this person
+		return 3;                                               // ordinary, with a stranger
+	}
+
+	// What the NPC's current schedule block says they're busy doing, or null if they're free.
+	private static string? CurrentActivity(NpcState npc, WorldContext? world)
+	{
+		if (world == null) return null;
+		var dow = WorldContext.DayOfWeekIndex(world.GameDay);
+		var block = npc.Schedule.FirstOrDefault(s => s.AppliesToHour(world.Hour) && s.AppliesToDay(dow));
+		return block != null && !string.IsNullOrWhiteSpace(block.Activity) ? block.Activity : null;
 	}
 
 	// ── Modifier lookup ─────────────────────────────────────────────────────
