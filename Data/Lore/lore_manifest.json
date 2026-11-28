@@ -1,0 +1,13 @@
+{
+  "_comment": "Who could know each lore file (Data/Lore/*.txt). Every chunk of a file inherits its known_by, and retrieval only searches files the speaking NPC is in scope for (pre-filter, with no fallback to the whole corpus). A file not listed here is known_by everyone. Tags must exist in Data/World/knowledge_tags.json.",
+  "files": {
+    "Stories_in_Construction_II.txt": {
+      "known_by": ["class:scholar"],
+      "note": "A Collegium-educated outsider's first-person essay on Antitheis's buildings; ~70% of all lore. In every NPC's context its voice drowned theirs out."
+    },
+    "Stories_in_Construction_I.txt": {
+      "known_by": ["class:scholar"],
+      "note": "The companion survey of the continent's architecture, same author and voice."
+    }
+  }
+}

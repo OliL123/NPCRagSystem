@@ -49,13 +49,16 @@ public class RagPipeline
 	private readonly TrainingDataLogger? _trainingLogger;
 	private readonly NPCRAGSystem.Knowledge.KnowledgeTagRegistry _knowledgeTags;
 	private readonly NPCRAGSystem.Knowledge.KnowledgeStore _knowledgeStore;
+	private readonly NPCRAGSystem.Knowledge.LoreManifest _loreManifest;
+	private readonly IReadOnlyCollection<string> _loreFiles;
 
 	// Check the authored world against the knowledge-gate rules (the `validate` dev command).
 	public NPCRAGSystem.Knowledge.KnowledgeValidator.Report ValidateKnowledge() =>
 		NPCRAGSystem.Knowledge.KnowledgeValidator.Validate(
 			_npcRegistry.GetAllNpcs(), _knowledgeTags, _knowledgeStore,
 			locationExists: id => _locationRegistry.GetLocation(id) != null,
-			accentExists: key => !string.IsNullOrEmpty(AccentRegistry.GetVoice(key)));
+			accentExists: key => !string.IsNullOrEmpty(AccentRegistry.GetVoice(key)),
+			manifest: _loreManifest, loreFiles: _loreFiles);
 	private readonly string _primaryModelName;
 
 	// Constraint injected by claim detection — consumed once per query turn
@@ -106,6 +109,8 @@ public class RagPipeline
 		_primaryModelName = config.PrimaryModelName;
 		_knowledgeTags = config.KnowledgeTags;
 		_knowledgeStore = config.KnowledgeStore;
+		_loreManifest = config.LoreManifest;
+		_loreFiles = config.LoreFiles;
 	}
 
 	// The base world context carries only time/weather; enrich it with the current location so the
@@ -160,7 +165,7 @@ public class RagPipeline
 		// No relevant lore is fine: the NPC still has their persona and memories, and no lore beats
 		// wrong lore. (This used to end the turn with "stares at you blankly" — the NPC couldn't
 		// speak at all without retrieved passages.)
-		var retrievedChunks = await RetrieveAsync(userQuery, queryEmbedding, topics, complexity);
+		var retrievedChunks = await RetrieveAsync(userQuery, queryEmbedding, topics, complexity, npc);
 
 		// ── Claim detection ───────────────────────────────────────────────────
 		_pendingConstraint = null;
@@ -304,7 +309,7 @@ public class RagPipeline
 			retrievalQuery.ToLowerInvariant());
 
 		var topics = ClassifyTopics(retrievalQuery);
-		var retrievedChunks = await RetrieveAsync(retrievalQuery, queryEmbedding, topics);
+		var retrievedChunks = await RetrieveAsync(retrievalQuery, queryEmbedding, topics, speaker: npc);
 
 		var contextBlock = retrievedChunks.Count > 0
 			? BuildContextBlock(retrievedChunks)
@@ -364,7 +369,7 @@ public class RagPipeline
 
 		var queryEmbedding = await _embeddingService.GetEmbeddingAsync(userQuery.ToLowerInvariant());
 		var topics = ClassifyTopics(userQuery);
-		var retrievedChunks = await RetrieveAsync(userQuery, queryEmbedding, topics);
+		var retrievedChunks = await RetrieveAsync(userQuery, queryEmbedding, topics, speaker: npc);
 		var contextBlock = BuildContextBlock(retrievedChunks);
 		var dynamicPersona = PersonaBuilder.Build(npc, _playerState?.Name, BuildWorld(), playerAppearance: _playerState?.Appearance,
 			knowledge: await RunGateAsync(npc, null), standing: _knowledgeTags.StandingFor(npc));
@@ -521,12 +526,17 @@ public class RagPipeline
 		string userQuery,
 		float[] queryEmbedding,
 		List<Topic> topics,
-		QueryComplexity complexity = QueryComplexity.Simple)
+		QueryComplexity complexity = QueryComplexity.Simple,
+		NpcState? speaker = null)
 	{
+		// Access: only lore files this speaker could know (lore_manifest.json). Applied to both
+		// searches and never relaxed.
+		Func<DocumentChunk, bool>? allowed = speaker == null ? null : c => _loreManifest.Allows(c, speaker);
+
 		// Topic filtering — top 3 topics cast wide enough net for multi-dimensional
 		// queries while excluding clearly irrelevant chunks
 		var topTopics = topics.Take(3).ToList();
-		var vectorResults = _vectorLoreData.Search(queryEmbedding, _topNumChunk * 2, topTopics);
+		var vectorResults = _vectorLoreData.Search(queryEmbedding, _topNumChunk * 2, topTopics, allowed);
 
 		// Relevance floor — cut weak chunks here, before RRF fusion discards the score. Fusion is
 		// rank-based, so an off-topic chunk that's merely the best of a bad pool would otherwise
@@ -564,7 +574,12 @@ public class RagPipeline
 				$"kept={flooredResults.Count}/{vectorResults.Count}" +
 				(rescued > 0 ? $" (+{rescued} rescued by minkeep)" : "") + "]");
 
-		var bm25Results = _bm25.Search(userQuery, _topNumChunk * 2, topics: topTopics);
+		// Keyword search keeps its topic filtering; out-of-scope hits are dropped afterwards, so it
+		// over-fetches to leave enough in-scope results.
+		var bm25Results = _bm25.Search(userQuery, _topNumChunk * 6, topics: topTopics)
+			.Where(r => allowed == null || allowed(r.Chunk))
+			.Take(_topNumChunk * 2)
+			.ToList();
 
 		// Combine vector and BM25 results with RRF fusion
 		var fusedChunks = RRFFusion.Fuse(flooredResults, bm25Results, _topNumChunk * 2);

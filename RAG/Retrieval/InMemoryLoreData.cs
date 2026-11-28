@@ -29,18 +29,21 @@ public class InMemoryLoreData : IVectorLoreData
 	public List<(DocumentChunk Chunk, float Score)> Search(
 		float[] queryEmbedding,
 		int topNumChunk = 5,
-		List<Topic>? topics = null)
+		List<Topic>? topics = null,
+		Func<DocumentChunk, bool>? allowed = null)
 	{
-		// Filter candidates to chunks with at least one matching topic tag.
-		// If no topics provided or filtered pool is too small, fall back to full corpus.
-		var candidates = topics != null
-			? _chunks.Where(c => c.Tags.Any(t => topics.Contains(t))).ToList()
-			: _chunks;
+		// Access first: only chunks this speaker may know. This pool is never widened.
+		var pool = allowed != null ? _chunks.Where(allowed).ToList() : _chunks;
 
-		// Soft fallback — if filter returns fewer than topNumChunk candidates,
-		// not enough context to work with, so search the full corpus instead.
+		// Then relevance: chunks with at least one matching topic tag.
+		var candidates = topics != null
+			? pool.Where(c => c.Tags.Any(t => topics.Contains(t))).ToList()
+			: pool;
+
+		// Soft fallback — if the topic filter leaves fewer than topNumChunk candidates, search the
+		// whole ALLOWED pool instead (never the whole corpus: that would undo the access filter).
 		if (candidates.Count < topNumChunk)
-			candidates = _chunks;
+			candidates = pool;
 
 		var scored = candidates
 			.Select(c => (Chunk: c, Score: VectorMath.CosineSimilarity(queryEmbedding, c.Embedding)))

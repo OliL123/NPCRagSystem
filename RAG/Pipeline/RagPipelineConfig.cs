@@ -48,4 +48,9 @@ public class RagPipelineConfig
 		NPCRAGSystem.Knowledge.KnowledgeTagRegistry.Empty;
 	public NPCRAGSystem.Knowledge.KnowledgeStore KnowledgeStore { get; init; } =
 		NPCRAGSystem.Knowledge.KnowledgeStore.Empty;
+	// Who could know each lore file; retrieval only searches files the speaker is in scope for.
+	public NPCRAGSystem.Knowledge.LoreManifest LoreManifest { get; init; } =
+		NPCRAGSystem.Knowledge.LoreManifest.Empty;
+	// Lore file names on disk, so the validator can flag manifest entries for missing files.
+	public IReadOnlyCollection<string> LoreFiles { get; init; } = Array.Empty<string>();
 }

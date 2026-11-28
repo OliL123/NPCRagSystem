@@ -37,13 +37,11 @@ public class SystemConfig
 	// Starving a real lore question is worse than passing a few weak chunks. 0 disables.
 	public int RelevanceMinKeep { get; init; } = 3;
 
-	// Lore files kept out of NPC retrieval (file names in Data/Lore). They stay embedded in the
-	// cache, so removing a name here brings the file back without a re-embed.
-	// Stories_in_Construction_II is ~70% of the corpus and written as one outsider-scholar's
-	// first-person essay; in every NPC's context its voice drowned out their own. Temporary until
-	// the lore manifest tags each file by who would know it (then: scholars only).
-	public HashSet<string> ExcludedLoreFiles { get; init; } =
-		new(StringComparer.OrdinalIgnoreCase) { "Stories_in_Construction_II.txt" };
+	// Lore files kept out of retrieval for EVERYONE (file names in Data/Lore). They stay embedded in
+	// the cache, so removing a name here brings the file back without a re-embed. Who-may-know-what
+	// scoping lives in Data/Lore/lore_manifest.json instead (the scholar's book moved there as
+	// class:scholar); this is only for switching a file off entirely.
+	public HashSet<string> ExcludedLoreFiles { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 	// Off by default — it adds a second full generation per reply, which is slow on a
 	// large primary model. Opt in at startup via the model picker. (settable, not init,
 	// so the picker can flip it.)

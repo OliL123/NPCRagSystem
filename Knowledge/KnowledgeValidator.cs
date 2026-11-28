@@ -23,7 +23,9 @@ public static class KnowledgeValidator
 		KnowledgeTagRegistry tags,
 		KnowledgeStore store,
 		Func<string, bool>? locationExists = null,
-		Func<string, bool>? accentExists = null)
+		Func<string, bool>? accentExists = null,
+		LoreManifest? manifest = null,
+		IReadOnlyCollection<string>? loreFiles = null)
 	{
 		var errors = new List<string>();
 		var warnings = new List<string>();
@@ -95,6 +97,18 @@ public static class KnowledgeValidator
 			if (accentExists != null && !string.IsNullOrEmpty(d.Speech) && !accentExists(d.Speech))
 				errors.Add($"districts.json ({d.Id}): speech '{d.Speech}' isn't in accents.json.");
 		}
+
+		// Lore manifest
+		if (manifest != null)
+			foreach (var (file, entry) in manifest.Files)
+			{
+				if (loreFiles != null && !loreFiles.Contains(file, StringComparer.OrdinalIgnoreCase))
+					errors.Add($"lore_manifest.json: '{file}' isn't in Data/Lore.");
+				foreach (var t in entry.KnownBy.Where(t => !TagOk(t)))
+					errors.Add($"lore_manifest.json ({file}): unknown tag '{t}'.");
+				if (entry.KnownBy.Count > 0 && !npcs.Any(n => entry.KnownBy.Any(n.EffectiveTags().Contains)))
+					warnings.Add($"lore_manifest.json: no NPC holds any of [{string.Join(", ", entry.KnownBy)}], so nobody draws on '{file}'.");
+			}
 
 		return new Report(errors, warnings);
 	}

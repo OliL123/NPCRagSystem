@@ -12,6 +12,9 @@ GateTests.All();
 Console.WriteLine("\nPrompt contents");
 PromptTests.All();
 
+Console.WriteLine("\nLore scope");
+LoreScopeTests.All();
+
 Console.WriteLine("\nKnowledge validator");
 ValidatorTests.All();
 

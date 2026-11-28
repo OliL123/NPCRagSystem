@@ -119,6 +119,7 @@ try
     var knowledgeTags = await NPCRAGSystem.Knowledge.KnowledgeTagRegistry.LoadAsync(
         Path.Combine(worldPath, "knowledge_tags.json"));
     var knowledgeStore = await NPCRAGSystem.Knowledge.KnowledgeStore.LoadAsync(worldPath);
+    var loreManifest = await NPCRAGSystem.Knowledge.LoreManifest.LoadAsync(lorePath);
 
     var pendingGossipStore = await PendingGossipStore.LoadAsync(
         Path.Combine(saveDir, "pending_gossip.json"));
@@ -277,7 +278,9 @@ try
         TrainingLogger = trainingLogger,
         PrimaryModelName = selectedModel,
         KnowledgeTags = knowledgeTags,
-        KnowledgeStore = knowledgeStore
+        KnowledgeStore = knowledgeStore,
+        LoreManifest = loreManifest,
+        LoreFiles = Directory.GetFiles(lorePath, "*.txt", SearchOption.AllDirectories).Select(Path.GetFileName).ToList()!
     });
 
     // Dev builds check the authored world on every start, so a broken tag or an unreachable
