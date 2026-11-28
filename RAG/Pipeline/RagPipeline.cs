@@ -8,6 +8,7 @@ using NPCRAGSystem.Interfaces.Core.NPC;
 using NPCRAGSystem.Interfaces.Retrieval;
 using NPCRAGSystem.Domain;
 using NPCRAGSystem.Domain.Npc;
+using NPCRAGSystem.Knowledge;
 using NPCRAGSystem.RAG.Classification;
 using NPCRAGSystem.RAG.Retrieval;
 using NPCRAGSystem.Services;
@@ -177,18 +178,25 @@ public class RagPipeline
 		var memLog = _systemConfig.LogMemory
 			? (Action<string>)(s => { Console.ForegroundColor = ConsoleColor.DarkGray; Console.WriteLine(s); Console.ResetColor(); })
 			: null;
+		// Knowledge gate: what this NPC may know and say this turn, decided in code.
+		var gate = await RunGateAsync(npc, plainEmbedding, memLog);
+
+		// Decided by code from the NPC's state and what was asked; stated in the prompt and
+		// enforced as a hard cut while streaming.
+		var maxSentences = PersonaBuilder.MaxSentences(npc, BuildWorld(), userQuery);
+
 		var dynamicPersona = PersonaBuilder.Build(
-			npc, _playerState?.Name, BuildWorld(), plainEmbedding, memoryEmbeddings, memLog, _playerState?.Appearance);
-		var (systemPrompt, numKeep) = BuildSystemPrompt(npc, npcId, dynamicPersona, contextBlock, _pendingConstraint);
+			npc, _playerState?.Name, BuildWorld(), plainEmbedding, memoryEmbeddings, memLog, _playerState?.Appearance,
+			gate, _knowledgeTags.StandingFor(npc));
+		var (systemPrompt, numKeep) = BuildSystemPrompt(npc, npcId, dynamicPersona, contextBlock, _pendingConstraint,
+			maxSentences, gate);
 
 		// ── Response generation ───────────────────────────────────────────────
 		PrintUnshownFlavourText(npcId);
 		PrintNpcPrefix(displayName ?? npc.Name);
 
 		// Prior turns go to the model as real chat messages, not text in the system prompt.
-		var historyMessages = BuildTurnMessages(npc);
-		// Decided by code from the NPC's state; stated in the prompt and enforced as a hard cut.
-		var maxSentences = PersonaBuilder.MaxSentences(npc, BuildWorld());
+		var historyMessages = BuildTurnMessages(npc, maxSentences);
 		// Count of PRIOR turns (before this one is appended to history below) — a clean 0-based
 		// turn ordinal: 0 for a fresh conversation, resets when the history is cleared. Do NOT use
 		// historyMessages.Count here: that's a message count (2 per turn plus a trailing world note),
@@ -302,7 +310,8 @@ public class RagPipeline
 			? BuildContextBlock(retrievedChunks)
 			: string.Empty;
 
-		var dynamicPersona = PersonaBuilder.Build(npc, _playerState?.Name, BuildWorld(), playerAppearance: _playerState?.Appearance);
+		var dynamicPersona = PersonaBuilder.Build(npc, _playerState?.Name, BuildWorld(), playerAppearance: _playerState?.Appearance,
+			knowledge: await RunGateAsync(npc, null), standing: _knowledgeTags.StandingFor(npc));
 		var (systemPrompt, numKeep) = BuildSilenceSystemPrompt(
 			npc, npcId, dynamicPersona, contextBlock);
 
@@ -357,7 +366,8 @@ public class RagPipeline
 		var topics = ClassifyTopics(userQuery);
 		var retrievedChunks = await RetrieveAsync(userQuery, queryEmbedding, topics);
 		var contextBlock = BuildContextBlock(retrievedChunks);
-		var dynamicPersona = PersonaBuilder.Build(npc, _playerState?.Name, BuildWorld(), playerAppearance: _playerState?.Appearance);
+		var dynamicPersona = PersonaBuilder.Build(npc, _playerState?.Name, BuildWorld(), playerAppearance: _playerState?.Appearance,
+			knowledge: await RunGateAsync(npc, null), standing: _knowledgeTags.StandingFor(npc));
 		var (systemPrompt, numKeep) = BuildSystemPrompt(npc, npcId, dynamicPersona, contextBlock, null);
 		var history = BuildTurnMessages(npc);
 
@@ -419,7 +429,8 @@ public class RagPipeline
 			Timestamp = $"day-{_gameState.CurrentDay}"
 		}, isPlayerMemory: true);
 
-		var dynamicPersona = PersonaBuilder.Build(npc, playerName, BuildWorld(), playerAppearance: _playerState?.Appearance);
+		var dynamicPersona = PersonaBuilder.Build(npc, playerName, BuildWorld(), playerAppearance: _playerState?.Appearance,
+			knowledge: await RunGateAsync(npc, null), standing: _knowledgeTags.StandingFor(npc));
 		var firstName = npc.Name.Split(' ')[0];
 
 		// What just passed between them is supplied as chat turns (BuildHistoryMessages), so the
@@ -432,8 +443,8 @@ public class RagPipeline
 			You are {npc.Name}. {dynamicPersona}{stateSection}
 
 			The traveller has just told you their name is {playerName}.
-			Warmly welcome them and introduce yourself by name in return — you are {firstName}, so actually say it (for example, I'm {firstName}). React to the moment as it really is, drawing on what just passed between you — do not ask things you already know. You only met them this morning, so don't invent a longer shared history than that.
-			Keep it to 1-2 sentences. Do not open with a bare filler word. No asterisks, no parentheses, no quotation marks, no action descriptions.
+			Respond the way you would on hearing it, warm or not as fits who you are and how you feel, and give your own name in return: you are {firstName}, so actually say it (for example, I'm {firstName}). React to the moment as it really is, drawing on what just passed between you, and don't ask things you already know. You've only just met, so don't invent a longer shared history.
+			{PersonaBuilder.CoreVoice} Keep it to 1-2 sentences. Do not open with a bare filler word. No asterisks, no parentheses, no quotation marks, no action descriptions.
 			""";
 
 		var playerTurn = $"My name is {playerName}.";
@@ -462,6 +473,7 @@ public class RagPipeline
 			You are {npc.Name}. {dynamicPersona}
 
 			The traveller has said nothing — they are silent.
+			{PersonaBuilder.CoreVoice}
 			Respond exactly as your character and current emotional state would in this moment.
 			You might fill the silence with your own thought, acknowledge it briefly, or simply
 			let it sit. Do not ask a question. Keep it to 1-2 sentences at most.
@@ -588,18 +600,12 @@ public class RagPipeline
 		string npcId,
 		string dynamicPersona,
 		string contextBlock,
-		string? claimConstraint = null)
+		string? claimConstraint = null,
+		int? maxSentences = null,
+		GateResult? gate = null)
 	{
-		// Stable prefix — static instructions + persona base + world/episodic memories.
-		// Its length sets num_keep so the KV cache protects it from context truncation.
-		// Rule of thumb: 1 token ≈ 4 characters
-
-		// The dialogue/action rule flips with UseStageDirections: allow sparing *asterisk*
-		// beats, or strict spoken-only.
-		var dialogueRule = _systemConfig.UseStageDirections
-			? "- MOSTLY SPOKEN DIALOGUE. You may add brief physical actions wrapped in *asterisks* (e.g. *glances up*, *doesn't look up*, *pauses*) — short and sparing, a beat only when it earns its place, never every line. Asterisks wrap ONLY a physical action your body performs. NEVER put spoken words, an aside, or an unspoken thought inside asterisks, and NEVER wrap a whole sentence in them. NEVER use asterisks to emphasise a word (write 'you', not '*you*'). If it can be heard aloud, it is plain text OUTSIDE the asterisks. The action must fit WHO and WHERE you are; do not borrow a beat that belongs to someone else's setting. Write these WITHOUT a subject pronoun — never 'I glance up' or 'you glance up'; 'you' means the traveller everywhere else in your speech, never yourself. No parentheses, no angle brackets, no quotation marks around your speech."
-			: "- STRICTLY DIALOGUE ONLY. Output only the words you say aloud — never describe or narrate what you do. No asterisks, no parentheses, no angle brackets, no quotation marks, no stage directions, no action or emotion labels.";
-
+		// Stable prefix: the rules plus the persona. Its length sets num_keep so the KV cache
+		// protects it from context truncation. Rule of thumb: 1 token ≈ 4 characters.
 		var stablePrefix = npc.Nonverbal
 			? $"""
 				You have no mouth. You cannot speak, whisper, or make any sound — not ever, under any circumstances.
@@ -609,37 +615,63 @@ public class RagPipeline
 				You are {npc.Name}. {dynamicPersona}
 				"""
 			: $"""
-				[CRITICAL FORMATTING RULES]
-				- SPEAK ONLY IN THE FIRST PERSON AS {npc.Name}.
-				{dialogueRule}
-				- {SentenceRule(PersonaBuilder.MaxSentences(npc, BuildWorld()))}
-
-				[WHAT YOU KNOW]
-				- Speak freely as yourself about ordinary, PUBLIC things: your work, your trade, your day, your opinions, the people and places anyone in your position would openly talk about. You do not need a source to talk about your own world.
-				- The Context passages below are background reference, NOT your personal knowledge. Draw on them only for things someone in your position would genuinely have reason to know. Do not recite facts — names, routes, distant events, lore — that a person like you, living where you live, would have no way of knowing.
-				- When asked about something you wouldn't know, say so in character: deflect, admit ignorance, or wave it off. Never invent specific names, dates, numbers, or events to fill a gap.
-				- If you have no recorded memory of this traveller, treat them as a stranger. Do not invent a shared past or pretend to recognise them.
-
-					[WHAT YOU GUARD]
-					- Your PRIVATE self is a different thing from your public self: your secrets, your true reasons for being here, painful or shameful history, your losses, anything you would not want spread. These are owed to no one. How much you part with is set entirely by how far you trust this person — see how you feel about them above.
-					- To someone you do not trust, you give the SURFACE and nothing beneath it: the flat public answer, a deflection, a shrug, or the question turned back on them. A stranger who asks why you are really here, or about your family, your past, your losses, gets a half-answer and a closed door — never the truth under it. Make them earn it.
-					- Trust opens you by DEGREES, never all at once: as you warm you part with guarded things slowly, and a prying or careless push closes you again. Only someone you trust deeply hears the real thing — and NEVER invent a private truth you were not given just to have something to confess.
-
-				[VOICE]
-				- Write ONLY your own spoken reply as {npc.Name}. Never write the traveller's words, actions, or thoughts; never add a "You:" turn or narrate what the traveller does. Stop the instant your own reply is finished.
-				- Real, natural speech. Get to the point. No monologues, no formal essay-speak, no forced exposition.
-				- Vary your opening words. Do not start successive replies with the same word or filler. Use dialect sparingly.
-				- You are NOT a helpful assistant. Do not flatter, do not agree reflexively, do not offer help unprompted. Be curt, bored, wary, or unwilling when that is truer to who you are and how you feel right now.
-
-				[ENDING]
-				- Do not reflexively end with a question. A flat statement or a refusal is often better.
-				- If you naturally want to dismiss the traveller, walk away, or end the interaction, finish your final spoken sentence, hit enter, and place the exact tag <END> on its own line. Never explain or mention this tag.
-				- But if you ask the traveller a question, you are inviting an answer — do NOT end the conversation that turn. Only use <END> when you are genuinely finished and expect no reply.
+				{BuildRules(npc, maxSentences ?? PersonaBuilder.MaxSentences(npc, BuildWorld()), gate)}
 
 				You are {npc.Name}. {dynamicPersona}
 				""";
 
 		var numKeep = stablePrefix.Length / 4;
+		return FinishSystemPrompt(npcId, npc, stablePrefix, numKeep, contextBlock, claimConstraint);
+	}
+
+	// ── Rules, chosen by the situation ───────────────────────────────────────
+	// A short core every NPC gets, plus modules included only when they apply. This replaced four
+	// always-on blocks (~750 tokens) that told every NPC to be curt, give strangers only the
+	// surface, and avoid monologues — which flattened the whole cast into one evasive voice in
+	// fragments. Privacy now comes from the knowledge gate; every module left out is a rule a small
+	// model can't misapply. (docs/design/knowledge_gate.md, section 10.)
+	private string BuildRules(NpcState npc, int maxSentences, GateResult? gate)
+	{
+		var r = npc.PlayerRelationship;
+		var lines = new List<string>
+		{
+			$"- You are {npc.Name}. Speak only as yourself, in the first person, and write only your own reply: never the traveller's words or actions.",
+			"- Answer what they actually said, and carry on from the last few lines.",
+			"- Talk the way you would to this person, here and now. If they've come about your work, do your work: a trader names a price and haggles, a guard asks their business.",
+			"- You're a person, not an assistant: you have your own moods and opinions, and you don't fawn, flatter or offer help nobody asked for.",
+			$"- {SentenceRule(maxSentences)} Most replies are short; go longer only when you're telling something that needs it.",
+			"- Vary how you start your replies. Use dialect sparingly.",
+			_systemConfig.UseStageDirections
+				? "- Mostly spoken words. A brief physical beat in *asterisks* (*glances up*, *pauses*) is fine when it adds something, never on every line. Asterisks hold only what your body does, never speech or thoughts, and no pronoun ('glances up', not 'I glance up'). No quotation marks or parentheses."
+				: "- Spoken words only: no asterisks, stage directions, quotation marks or parentheses.",
+			"- To end the conversation, finish your line and put <END> on its own line. Not straight after asking them something.",
+			"- Talk of AIs, games, or anything from outside your world means nothing to you.",
+		};
+
+		// Modules.
+		if (r.TrustPlayer < 0.4f)
+			lines.Add("- With someone you don't know well, your private life (family troubles, money, fears, your past) stays your own. Your work and your day you talk about freely.");
+		if (PersonaBuilder.HasNeverMetPlayer(npc))
+			lines.Add("- You've never met this traveller. Don't act as if you know them.");
+		if (maxSentences <= 2)
+			lines.Add("- You don't have to answer everything: a short refusal, a change of subject or trailing off (\"...\") is fine.");
+		if (r.PlayerErraticBehaviour >= 0.2f)
+			lines.Add("- If they say something that makes no sense in your world, treat it as nonsense and steer back.");
+		if (gate?.Reveals.Count > 0)
+			lines.Add("- They're asking about something you know and are willing to share (marked below). Tell them, in your own words.");
+
+		return string.Join("\n", lines);
+	}
+
+	// Working memory, claim constraint, lore context and the mood block, around the stable prefix.
+	private (string SystemPrompt, int NumKeep) FinishSystemPrompt(
+		string npcId,
+		NpcState npc,
+		string stablePrefix,
+		int numKeep,
+		string contextBlock,
+		string? claimConstraint)
+	{
 
 		// Conversation history is NOT embedded here — it's passed separately as real chat
 		// turns (see BuildHistoryMessages), so the model doesn't copy prior replies back as
@@ -662,7 +694,8 @@ public class RagPipeline
 		// No retrieved lore → no Context section at all (an empty heading invites the model to
 		// fill it in).
 		var contextSection = !string.IsNullOrWhiteSpace(contextBlock)
-			? $"\n\nContext:\n{contextBlock}"
+			? "\n\nContext (background about your world, not things you personally know: use it only for " +
+			  "what someone like you would have reason to know, and don't recite it):\n" + contextBlock
 			: "";
 
 		var systemPrompt =
@@ -682,7 +715,7 @@ public class RagPipeline
 	// and mood are the freshest thing the model reads: moving history out of the system prompt
 	// pushed the time line and state block back, costing them their recency. The full state
 	// block still lives in the system prompt too, so it lands in the logged training input.
-	private List<ChatMessage> BuildTurnMessages(NpcState npc)
+	private List<ChatMessage> BuildTurnMessages(NpcState npc, int? maxSentences = null)
 	{
 		var msgs = new List<ChatMessage>();
 		foreach (var t in _conversationTracker.GetConversationHistory(npc.Id))
@@ -695,8 +728,40 @@ public class RagPipeline
 		msgs.Add(new ChatMessage("system",
 			$"[RIGHT NOW: it is {w.TimeLabel} ({w.Hour:D2}:{w.Minute:D2}) on {w.DayOfWeek}, {w.Season}; {w.Weather}. " +
 			"Stay anchored to this hour, and let how you feel right now (described above) drive your tone. " +
-			SentenceRule(PersonaBuilder.MaxSentences(npc, w)) + "]"));
+			SentenceRule(maxSentences ?? PersonaBuilder.MaxSentences(npc, w)) + "]"));
 		return msgs;
+	}
+
+	// ── Knowledge gate ───────────────────────────────────────────────────────
+	// Embeddings of shared knowledge items (district cards, the case), keyed by item id. Computed on
+	// first use and kept for the session; NPCs' own memories are "always" and need none.
+	private readonly Dictionary<string, float[]> _sharedItemEmbeddings = new();
+
+	// Runs the gate for this NPC and turn. queryEmbedding = what the player just said; null when
+	// there's no line to be relevant to (openers, silence), so only always-on items are candidates.
+	private async Task<GateResult> RunGateAsync(NpcState npc, float[]? queryEmbedding, Action<string>? log = null)
+	{
+		var flags = new HashSet<string>(_playerState?.Flags ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+		var ctx = new GateContext(npc, flags, npc.PlayerRelationship.TrustPlayer, PersonaBuilder.LooseLips(npc));
+
+		// Pre-filter: only shared items this NPC could know get embedded and ranked.
+		var inScope = _knowledgeStore.Items.Where(m => KnowledgeGate.InScope(m, npc)).ToList();
+		if (queryEmbedding != null)
+			foreach (var m in inScope.Where(m => !_sharedItemEmbeddings.ContainsKey(m.Id)))
+				_sharedItemEmbeddings[m.Id] = await _embeddingService.GetEmbeddingAsync(m.Content, isDocument: true);
+
+		float? Relevance(NpcMemory m) =>
+			queryEmbedding != null && _sharedItemEmbeddings.TryGetValue(m.Id, out var e)
+				? VectorMath.CosineSimilarity(queryEmbedding, e)
+				: null;
+
+		var result = KnowledgeGate.Run(ctx, inScope, Relevance,
+			_systemConfig.KnowledgeRetrievedCap, _systemConfig.KnowledgeMinRelevance, _systemConfig.KnowledgeRevealMin);
+
+		if (log != null)
+			foreach (var (item, outcome, reason) in result.Trace.Where(t => t.Outcome != GateOutcome.Known))
+				log($"[gate] {outcome,-7} {reason,-34} {item.Content[..Math.Min(60, item.Content.Length)]}");
+		return result;
 	}
 
 	// The reply-length instruction for a given cap. The cap itself is enforced in code; this is so
@@ -894,7 +959,8 @@ public class RagPipeline
 		var npc = _npcRegistry.GetNpc(npcId);
 		if (npc == null) return null;
 
-		var dynamicPersona = PersonaBuilder.Build(npc, _playerState?.Name, BuildWorld(), playerAppearance: _playerState?.Appearance);
+		var dynamicPersona = PersonaBuilder.Build(npc, _playerState?.Name, BuildWorld(), playerAppearance: _playerState?.Appearance,
+			knowledge: await RunGateAsync(npc, null), standing: _knowledgeTags.StandingFor(npc));
 		var stateBlock = PersonaBuilder.BuildCurrentState(npc, BuildWorld());
 		var stateSection = !string.IsNullOrEmpty(stateBlock) ? $"\n\n{stateBlock}" : "";
 		var systemPrompt =
@@ -902,7 +968,8 @@ public class RagPipeline
 			"The traveller has just come up to you, and you are the one to speak first. In one or two " +
 			"sentences, open the conversation in character — a greeting, a question, a challenge, a wary " +
 			"remark, whatever fits who you are and your mood right now; let the hour or weather colour it " +
-			"only if it feels natural. Dialogue only: no asterisks, no quotation marks, no stage directions." +
+			"only if it feels natural. Dialogue only: no asterisks, no quotation marks, no stage directions. " +
+			PersonaBuilder.CoreVoice +
 			stateSection;
 
 		// Present it exactly like any other NPC line: the name prefix (??? while the NPC is

@@ -61,6 +61,7 @@ public class PlayerStateManager : IPlayerState
     }
 
     public bool HasFlag(string flag) => _state.Flags.Contains(flag);
+    public IReadOnlyCollection<string> Flags => _state.Flags;
 
     public async Task SetFlagAsync(string flag, bool persist = true)
     {

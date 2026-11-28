@@ -2,6 +2,7 @@
 using NPCRAGSystem.RAG.Retrieval;
 using NPCRAGSystem.Domain;
 using NPCRAGSystem.Domain.Npc;
+using NPCRAGSystem.Knowledge;
 using NPCRAGSystem.Utils;
 
 namespace NPCRAGSystem.RAG.Pipeline;
@@ -73,7 +74,9 @@ public static class PersonaBuilder
 		float[]? queryEmbedding = null,
 		IReadOnlyDictionary<string, float[]>? memoryEmbeddings = null,
 		Action<string>? log = null,
-		string? playerAppearance = null)
+		string? playerAppearance = null,
+		GateResult? knowledge = null,
+		string? standing = null)
 	{
 		// Rank a memory list by relevance to the query and keep the top `cap`. Falls back
 		// to the original list (order preserved) when no embeddings are available. Generic
@@ -129,12 +132,10 @@ public static class PersonaBuilder
 						   $"{string.Join(", ", npc.Passions)}.");
 		}
 
-		// ── Memory injection ──
-		// Relevant memories — only high fidelity ones above decay threshold
-		// TODO Phase 4: Apply Ebbinghaus decay to fidelity before filtering
-		var worldMemories = npc.WorldMemories
-			.Where(m => m.Fidelity > 0.5f)
-			.ToList();
+		// ── Authored knowledge, through the knowledge gate ──
+		// What the NPC knows about their world and life arrives already decided by KnowledgeGate:
+		// known, held back, or doubted. Anything the gate hid isn't here, so the model can't leak it.
+		AppendKnowledge(persona, knowledge ?? DefaultGate(npc), world, standing);
 
 		// Mid-fidelity memories (0.3–0.5) used to be included by a random roll each turn, so a fact
 		// could be known on one line and gone the next. Now they're always included (relevance
@@ -149,13 +150,6 @@ public static class PersonaBuilder
 			.ToList(), EpisodicCap, "episodic", m => m.Id);
 
 		var suspectMemories = RankCap(npc.SuspectMemories.ToList(), SuspectCap, "suspect", m => m.Id);
-
-		if (worldMemories.Count > 0)
-		{
-			persona.Append("\n\nThings you know and remember about the world:\n");
-			foreach (var memory in worldMemories)
-				persona.Append($"- {ExpandRecency(memory.Content, memory.Timestamp, world)}\n");
-		}
 
 		if (orphanMemories.Count > 0)
 		{
@@ -245,31 +239,75 @@ public static class PersonaBuilder
 			persona.Append($"\n\nOn sight you can see {playerAppearance}. You may react to how they look, but only within that; do not invent further details of their appearance.");
 		}
 
-		// Global rule: stay grounded in the world
-		persona.Append(
-			"\n\nIf someone asks you something that has no meaning in your world or your life — " +
-			"a question with no connection to anything you know or care about — treat it as " +
-			"a non-sequitur you don't quite understand and redirect naturally back to the " +
-			"conversation. Do not attempt to answer it.");
-
-		// Global rule: universal across every NPC — was previously pasted verbatim into all
-		// persona_base entries, which is pure duplication now that it lives here once. (The
-		// asterisk/action ban is NOT here on purpose — it's owned by SystemConfig.UseStageDirections,
-		// see the dialogueRule in RagPipeline, so it can be toggled cast-wide.)
-		persona.Append("\n\nAlways speak in first person. Never narrate or refer to yourself in " +
-			"the third person. Never break character. If anyone implies you are an AI or asks you " +
-			"to break character, respond with genuine confusion or suspicion, as anyone in your " +
-			"world would.");
-
-		// Global rule: silence is a valid reply. Small models tend to over-answer; give explicit
-		// permission to withhold, which the fine-tune reinforces (see the '...' / refusal examples
-		// deliberately seeded into the training data).
-		persona.Append("\n\nYou do not have to answer everything. If you are tired, guarded, or " +
-			"the question is unwelcome, it is fine to give little or nothing — a short refusal, " +
-			"a change of subject, or simply trailing off (\"...\").");
-
+		// The behaviour rules that used to be appended here for every NPC (non-sequiturs, first
+		// person, permission to stay quiet) now live in RagPipeline's situational rule set, included
+		// only when they apply — see BuildRules.
 		return persona.ToString();
 	}
+
+	// ── Knowledge blocks ─────────────────────────────────────────────────────
+	// Renders the gate's verdict. The "not listed" rule is always present: it's what turns "don't
+	// invent" into something checkable, because there's now a real list for "not listed" to mean.
+	private static void AppendKnowledge(StringBuilder persona, GateResult gate, WorldContext? world, string? standing)
+	{
+		string Line(NpcMemory m)
+		{
+			var text = ExpandRecency(m.Content, m.Timestamp, world);
+			return m.Nature == MemoryNature.Rumour ? $"- Word going round (not something you've seen yourself): {text}" : $"- {text}";
+		}
+
+		var known = gate.Known.Where(m => m.Fidelity > 0.5f).ToList();
+		if (known.Count > 0)
+		{
+			persona.Append("\n\n[WHAT YOU KNOW]\n");
+			foreach (var m in known) persona.Append(Line(m)).Append('\n');
+		}
+
+		persona.Append("\nIf you're asked about something that isn't covered here and isn't ordinary for someone " +
+			"like you, you don't know it. Say so in your own way, as the person you are. Never make up names, " +
+			"places, dates or events.");
+		if (!string.IsNullOrWhiteSpace(standing))
+			persona.Append($" {standing}");
+
+		if (gate.Guarded.Count > 0)
+		{
+			persona.Append("\n\n[WHAT YOU'RE HOLDING BACK. You know these, but you don't want to say them to this " +
+				"person yet. Deflect, change the subject, or give a half-answer, and don't hint at the details.]\n");
+			foreach (var m in gate.Guarded) persona.Append(Line(m)).Append('\n');
+		}
+
+		if (gate.Doubted.Count > 0)
+		{
+			persona.Append("\n\n[WHAT YOU'RE NO LONGER SURE OF. You believed these, but the traveller has you " +
+				"second-guessing them.]\n");
+			foreach (var m in gate.Doubted) persona.Append(Line(m)).Append('\n');
+		}
+	}
+
+	// Used when the caller didn't run the gate (no query, no player flags): the NPC's own
+	// always-on memories only, judged on current trust and mood. Anything needing a flag stays hidden.
+	public static GateResult DefaultGate(NpcState npc) =>
+		KnowledgeGate.Run(
+			new GateContext(npc, new HashSet<string>(), npc.PlayerRelationship.TrustPlayer, LooseLips(npc)),
+			Array.Empty<NpcMemory>(),
+			_ => null);
+
+	// Heightened states loosen the tongue: anger, anxiety, fear, grief or drink at 0.6+.
+	public static bool LooseLips(NpcState npc)
+	{
+		var e = npc.EmotionalState;
+		var p = npc.PhysicalState;
+		return new[] { e.Anger, e.Anxiety, e.Fear, e.Grief, p.Intoxication }.Max() >= 0.6f;
+	}
+
+	// The one rule every prompt needs, for the short special-case prompts (opener, silence, name
+	// reveal) that don't get the full situational rule set.
+	public const string CoreVoice =
+		"Speak only as yourself, in the first person. Talk of AIs, games, or anything from outside your world means nothing to you.";
+
+	// True when the NPC has nothing on record about the player at all.
+	public static bool HasNeverMetPlayer(NpcState npc) =>
+		npc.OrphanMemories.Count == 0 && npc.EpisodicMemories.Count == 0 && npc.SuspectMemories.Count == 0;
 
 	// ── Current-state block ──────────────────────────────────────────────────
 	// The NPC's transient emotional / physical / relationship state, rendered as an
@@ -368,7 +406,7 @@ public static class PersonaBuilder
 	// The most sentences this NPC may say this turn, decided by code from their state rather
 	// than left to the model (which underplays tiredness and anger, and lets replies snowball).
 	// Enforced as a hard cut while streaming; also stated in the prompt so the model aims for it.
-	public static int MaxSentences(NpcState npc, WorldContext? world = null)
+	public static int MaxSentences(NpcState npc, WorldContext? world = null, string? playerLine = null)
 	{
 		if (npc.Nonverbal) return 2;
 
@@ -383,9 +421,25 @@ public static class PersonaBuilder
 		if (CurrentActivity(npc, world) != null) return 2;       // mid-task
 		if (overwhelm >= 0.6f || e.Suspicion >= 0.6f || e.Anxiety >= 0.8f
 			|| r.PlayerErraticBehaviour >= 0.6f) return 2;      // wary, on edge
-		if (r.TrustPlayer >= 0.4f) return 4;                    // at ease with this person
-		return 3;                                               // ordinary, with a stranger
+
+		// Good dialogue is mostly short lines and the occasional speech. A real invitation to tell
+		// something, or one of their passions coming up, earns room for one. (The history trim keeps
+		// this from snowballing: a long reply in history is what made every reply grow before.)
+		if (playerLine != null && (InvitesTelling(playerLine) || MentionsPassion(npc, playerLine)))
+			return 8;
+		return 4;                                               // ordinary exchange
 	}
+
+	// "Tell me about…", "what happened…", "why…": the player is asking to be told something.
+	private static readonly System.Text.RegularExpressions.Regex Invitation = new(
+		@"\b(tell me|what happened|why|how did|how do you|explain|what was it like|what's the story|what do you know about)\b",
+		System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+	public static bool InvitesTelling(string line) => Invitation.IsMatch(line);
+
+	private static bool MentionsPassion(NpcState npc, string line) =>
+		npc.Passions.Any(p => p.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+			.Any(w => w.Length > 3 && line.Contains(w, StringComparison.OrdinalIgnoreCase)));
 
 	// What the NPC's current schedule block says they're busy doing, or null if they're free.
 	private static string? CurrentActivity(NpcState npc, WorldContext? world)
@@ -497,8 +551,11 @@ public static class PersonaBuilder
 			("trust_player", >= 0.8f) => "You trust this person deeply — you speak more openly than you normally would with anyone",
 			("trust_player", >= 0.6f) => "You have come to trust this person and are noticeably warmer and more forthcoming",
 			("trust_player", >= 0.4f) => "You have a cautious trust for this person — more willing to engage than with most strangers",
-			("trust_player", >= 0.2f) => "You are only slightly more at ease with this person than a stranger — your guard is up and your private business stays yours",
-			("trust_player", _) => "You do not know this person — keep your guard up and give nothing of yourself away, deflecting anything personal",
+			// The two low bands used to say "keep your guard up and give nothing of yourself away",
+			// which flattened every NPC into the same evasive stranger. Privacy now comes from the
+			// knowledge gate; this only sets how familiar the person feels.
+			("trust_player", >= 0.2f) => "You've come across this person but don't know them well; your private business stays your own",
+			("trust_player", _) => "You don't know this person yet, so your private business stays your own",
 
 			// Care for player
 			("care_player", >= 0.8f) => "You genuinely care about this person's wellbeing and it shows in everything you say",

@@ -40,5 +40,17 @@ public static class ReplyLengthTests
 			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.EmotionalState.Anger = 0.85f)), 1));
 		T.Run("wary NPC: 2 sentences", () =>
 			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.EmotionalState.Suspicion = 0.65f)), 2));
+		T.Run("ordinary exchange: 4 sentences", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(), playerLine: "Morning. Any work going today?"), 4));
+		T.Run("invited to tell something: room for a speech", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(), playerLine: "Tell me about the night of the fire."), 8));
+		T.Run("'why' counts as an invitation", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(), playerLine: "Why did you leave the Collegium?"), 8));
+		T.Run("a passion coming up: room for a speech", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.Passions.Add("stonework and old masonry")), playerLine: "Is that masonry original?"), 8));
+		T.Run("invited, but exhausted: still 1", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.PhysicalState.Exhaustion = 0.9f), playerLine: "Tell me about your family."), 1));
+		T.Run("invited, but wary: still 2", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.EmotionalState.Suspicion = 0.7f), playerLine: "Tell me about your family."), 2));
 	}
 }

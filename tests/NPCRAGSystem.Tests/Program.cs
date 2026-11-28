@@ -9,6 +9,9 @@ JsonTests.All();
 Console.WriteLine("\nKnowledge gate");
 GateTests.All();
 
+Console.WriteLine("\nPrompt contents");
+PromptTests.All();
+
 Console.WriteLine("\nKnowledge validator");
 ValidatorTests.All();
 

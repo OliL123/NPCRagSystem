@@ -6,6 +6,8 @@ public interface IPlayerState
     string Appearance { get; }
     bool HasCompletedIntro { get; }
     bool IsNpcKnown(string npcId);
+    // World/clue flags the player holds — what the knowledge gate checks requires_flags against.
+    IReadOnlyCollection<string> Flags { get; }
     Task SetNameAsync(string name, bool persist = true);
     Task CompleteIntroAsync(bool persist = true);
     Task RevealNpcAsync(string npcId, bool persist = true);

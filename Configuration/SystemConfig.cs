@@ -131,6 +131,15 @@ public class SystemConfig
 	// never finishes a sentence.
 	public int MaxReplyTokens { get; init; } = 220;
 
+	// ── Knowledge gate ────────────────────────────────────────────────────────
+	// How many relevance-ranked ("retrieved") knowledge items may compete for an NPC's prompt per
+	// turn, the minimum similarity to count as relevant, and the similarity at which a clue counts as
+	// "what the player is asking about" and is disclosed. Similarities are nomic-embed-text cosines,
+	// which sit in a narrow band (~0.5 unrelated, ~0.68 on-topic), so these are calibrated to it.
+	public int KnowledgeRetrievedCap { get; init; } = 4;
+	public float KnowledgeMinRelevance { get; init; } = 0.55f;
+	public float KnowledgeRevealMin { get; init; } = 0.65f;
+
 	// Optional separate model for bookkeeping calls (memory extraction, consolidation, gossip,
 	// claim detection, HyDE). Null = use the dialogue model. Only worth setting when both models
 	// fit in VRAM at once; otherwise Ollama swaps them in and out on every turn.
