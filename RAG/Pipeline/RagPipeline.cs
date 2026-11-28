@@ -46,6 +46,15 @@ public class RagPipeline
 	private readonly ClaimDetector? _claimDetector;
 	private readonly int _topNumChunk;
 	private readonly TrainingDataLogger? _trainingLogger;
+	private readonly NPCRAGSystem.Knowledge.KnowledgeTagRegistry _knowledgeTags;
+	private readonly NPCRAGSystem.Knowledge.KnowledgeStore _knowledgeStore;
+
+	// Check the authored world against the knowledge-gate rules (the `validate` dev command).
+	public NPCRAGSystem.Knowledge.KnowledgeValidator.Report ValidateKnowledge() =>
+		NPCRAGSystem.Knowledge.KnowledgeValidator.Validate(
+			_npcRegistry.GetAllNpcs(), _knowledgeTags, _knowledgeStore,
+			locationExists: id => _locationRegistry.GetLocation(id) != null,
+			accentExists: key => !string.IsNullOrEmpty(AccentRegistry.GetVoice(key)));
 	private readonly string _primaryModelName;
 
 	// Constraint injected by claim detection — consumed once per query turn
@@ -94,6 +103,8 @@ public class RagPipeline
 		_topNumChunk = config.TopNumChunk;
 		_trainingLogger = config.TrainingLogger;
 		_primaryModelName = config.PrimaryModelName;
+		_knowledgeTags = config.KnowledgeTags;
+		_knowledgeStore = config.KnowledgeStore;
 	}
 
 	// The base world context carries only time/weather; enrich it with the current location so the

@@ -1,0 +1,143 @@
+using System.Text.RegularExpressions;
+using NPCRAGSystem.Domain.Knowledge;
+using NPCRAGSystem.Domain.Npc;
+
+namespace NPCRAGSystem.Knowledge;
+
+// Checks the authored world against the knowledge-gate rules (spec section 9). Errors are things
+// that would silently break the game (a typo'd tag means a witness knows nothing; a flag nothing
+// can set makes a clue unreachable). Warnings are authoring smells.
+public static class KnowledgeValidator
+{
+	// Flags set directly by game code rather than by an item's reveals_flag.
+	public static readonly IReadOnlySet<string> ScriptedFlags =
+		new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "gate_north_cleared" };
+
+	public record Report(List<string> Errors, List<string> Warnings)
+	{
+		public bool Ok => Errors.Count == 0;
+	}
+
+	public static Report Validate(
+		IReadOnlyList<NpcState> npcs,
+		KnowledgeTagRegistry tags,
+		KnowledgeStore store,
+		Func<string, bool>? locationExists = null,
+		Func<string, bool>? accentExists = null)
+	{
+		var errors = new List<string>();
+		var warnings = new List<string>();
+		var npcIds = new HashSet<string>(npcs.Select(n => n.Id), StringComparer.OrdinalIgnoreCase);
+
+		bool TagOk(string tag) =>
+			tag.StartsWith("npc:", StringComparison.OrdinalIgnoreCase)
+				? npcIds.Contains(tag[4..])
+				: tags.IsKnown(tag);
+
+		// Flags something can set: scripted ones plus every reveals_flag.
+		var settable = new HashSet<string>(ScriptedFlags, StringComparer.OrdinalIgnoreCase);
+		foreach (var m in AllItems(npcs, store))
+			if (!string.IsNullOrWhiteSpace(m.Item.RevealsFlag)) settable.Add(m.Item.RevealsFlag);
+
+		// NPC tags
+		foreach (var npc in npcs)
+		{
+			if (npc.KnowledgeTags.Count == 0)
+				warnings.Add($"{npc.Name} ({npc.Id}) has no knowledge_tags, so only their own memories can reach them.");
+			foreach (var t in npc.KnowledgeTags.Where(t => !TagOk(t)))
+				errors.Add($"{npc.Name} ({npc.Id}): unknown tag '{t}' in knowledge_tags.");
+		}
+
+		// Items
+		var seenIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		foreach (var (item, where, owner) in AllItems(npcs, store))
+		{
+			var label = $"{where}: '{Short(item)}'";
+
+			if (owner == null)   // shared items need unique, meaningful ids; NPC memory ids are generated
+			{
+				if (string.IsNullOrWhiteSpace(item.Id)) errors.Add($"{label} has no id.");
+				else if (!seenIds.TryAdd(item.Id, where)) errors.Add($"{label}: id '{item.Id}' is also used in {seenIds[item.Id]}.");
+			}
+
+			if (!Disclosure.IsValid(item.DisclosureValue))
+				errors.Add($"{label}: disclosure '{item.DisclosureValue}' isn't public, guarded or secret.");
+			if (!Delivery.IsValid(item.Delivery))
+				errors.Add($"{label}: delivery '{item.Delivery}' isn't always or retrieved.");
+
+			foreach (var t in item.KnownBy ?? new())
+				if (!TagOk(t)) errors.Add($"{label}: unknown tag '{t}' in known_by.");
+
+			// Shared knowledge nobody can ever say is dead weight (or a mistyped group).
+			if (owner == null && item.KnownBy is { Count: > 0 }
+				&& !npcs.Any(n => KnowledgeGate.InScope(item, n)))
+				warnings.Add($"{label}: no NPC holds any of [{string.Join(", ", item.KnownBy)}], so nobody can say it.");
+
+			foreach (var f in item.RequiresFlags ?? new())
+				if (!settable.Contains(f))
+					errors.Add($"{label}: requires flag '{f}', but nothing sets it, so it can never be told.");
+
+			if (item.Disclosure != Disclosure.Public && item.TrustRequired <= 0f && (item.RequiresFlags?.Count ?? 0) == 0)
+				warnings.Add($"{label}: {item.Disclosure} but needs no trust and no flags, so it behaves as public.");
+
+			if (owner != null && RestatesPersona(item.Content, owner.PersonaBase))
+				warnings.Add($"{label}: mostly restates {owner.Name}'s persona (say each fact once).");
+		}
+
+		// District cards
+		foreach (var d in store.Districts)
+		{
+			if (!tags.IsKnown($"district:{d.Id}"))
+				errors.Add($"districts.json: district '{d.Id}' has no 'district:{d.Id}' tag in knowledge_tags.json.");
+			if (locationExists != null)
+				foreach (var loc in d.LocationIds.Where(l => !locationExists(l)))
+					errors.Add($"districts.json ({d.Id}): location '{loc}' isn't in locations.json.");
+			if (accentExists != null && !string.IsNullOrEmpty(d.Speech) && !accentExists(d.Speech))
+				errors.Add($"districts.json ({d.Id}): speech '{d.Speech}' isn't in accents.json.");
+		}
+
+		return new Report(errors, warnings);
+	}
+
+	public static void Print(Report report, bool includeWarnings = true)
+	{
+		var colour = Console.ForegroundColor;
+		Console.ForegroundColor = report.Ok ? ConsoleColor.DarkGray : ConsoleColor.Red;
+		Console.WriteLine($"[validate] {report.Errors.Count} error(s), {report.Warnings.Count} warning(s).");
+		foreach (var e in report.Errors) Console.WriteLine($"  ERROR  {e}");
+		Console.ForegroundColor = ConsoleColor.DarkYellow;
+		if (includeWarnings) foreach (var w in report.Warnings) Console.WriteLine($"  warn   {w}");
+		Console.ForegroundColor = colour;
+	}
+
+	private static IEnumerable<(NpcMemory Item, string Where, NpcState? Owner)> AllItems(
+		IReadOnlyList<NpcState> npcs, KnowledgeStore store)
+	{
+		foreach (var npc in npcs)
+			foreach (var m in npc.WorldMemories)
+				yield return (m, $"{npc.Name} ({npc.Id})", npc);
+		foreach (var m in store.Items)
+			yield return (m, store.SourceOf.TryGetValue(m.Id, out var s) ? s : "shared", null);
+	}
+
+	private static string Short(NpcMemory m) =>
+		m.Content.Length <= 50 ? m.Content : m.Content[..50] + "…";
+
+	// The review's duplication check: most of a memory's key words already appear in the persona.
+	private static readonly HashSet<string> Stop = new(StringComparer.OrdinalIgnoreCase)
+	{
+		"the","a","an","and","or","but","of","to","in","on","at","for","with","i","you","he","she","it",
+		"is","was","are","be","my","your","his","her","that","this","they","them","not","do","does","did",
+		"have","has","had","as","so","if","from","by","me","we","our",
+	};
+
+	public static bool RestatesPersona(string memory, string persona)
+	{
+		static HashSet<string> Words(string s) => Regex.Matches(s.ToLowerInvariant(), "[a-z']+")
+			.Select(m => m.Value).Where(w => w.Length > 2 && !Stop.Contains(w)).ToHashSet();
+		var mw = Words(memory);
+		if (mw.Count < 4) return false;
+		var pw = Words(persona);
+		return mw.Count(pw.Contains) / (float)mw.Count >= 0.6f;
+	}
+}

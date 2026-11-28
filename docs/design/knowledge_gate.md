@@ -321,6 +321,26 @@ trimming does that. The caps can loosen without bringing it back:
 The prompt also says *"Most replies are short. Go longer only when you're telling something that
 needs it."*, so the high ceiling stays the exception it should be.
 
+**Rules chosen by the situation, not one block for everyone.** (Your point, 2026-11-27.) Today
+every NPC gets about 750 tokens of generic rules on every turn, most of which don't apply to
+them right now. Instead:
+
+- **Core rules, always (short):** first person; only your own reply; answer what was said; don't
+  invent; the length line.
+- **Modules, only when they apply:**
+
+| Module | Included when |
+|---|---|
+| Holding back | the gate produced GUARDED items |
+| Doubt | the gate produced DOUBTED items |
+| Busy | the schedule says they're mid-task |
+| Stranger etiquette | trust is low *and* they've never met |
+| Stage directions | `UseStageDirections` is on |
+| Ending the conversation | always, but one line instead of three |
+| Non-sequiturs, being called an AI | after the player says something odd (the erratic-behaviour score is up) |
+
+Every module that's left out is a rule the small model can't misapply, as well as tokens saved.
+
 **Respect each NPC's role in their persona text.** Sicart's "my people" came from his persona line
 "the cutting and lettering you leave to your people now". The model read that as "he delegates
 everything". The NPC-record restructure (one fact, said once) is the place to make roles

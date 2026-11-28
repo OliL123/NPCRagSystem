@@ -115,6 +115,11 @@ try
     if (File.Exists(debugPath))
         await npcRegistry.MergeAsync(debugPath);
 
+    // Knowledge gate: allowed tags and shared knowledge (district cards, the case).
+    var knowledgeTags = await NPCRAGSystem.Knowledge.KnowledgeTagRegistry.LoadAsync(
+        Path.Combine(worldPath, "knowledge_tags.json"));
+    var knowledgeStore = await NPCRAGSystem.Knowledge.KnowledgeStore.LoadAsync(worldPath);
+
     var pendingGossipStore = await PendingGossipStore.LoadAsync(
         Path.Combine(saveDir, "pending_gossip.json"));
 
@@ -270,8 +275,15 @@ try
         SystemConfig = systemConfig,
         OutputConfig = outputConfig,
         TrainingLogger = trainingLogger,
-        PrimaryModelName = selectedModel
+        PrimaryModelName = selectedModel,
+        KnowledgeTags = knowledgeTags,
+        KnowledgeStore = knowledgeStore
     });
+
+    // Dev builds check the authored world on every start, so a broken tag or an unreachable
+    // clue shows up immediately instead of as a witness who silently knows nothing.
+    if (systemConfig.DevMode)
+        NPCRAGSystem.Knowledge.KnowledgeValidator.Print(pipeline.ValidateKnowledge(), includeWarnings: false);
 }
 catch (HttpRequestException)
 {

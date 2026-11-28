@@ -1,0 +1,44 @@
+using NPCRAGSystem.Domain.Npc;
+using NPCRAGSystem.RAG.Pipeline;
+using NPCRAGSystem.Utils;
+
+namespace NPCRAGSystem.Tests;
+
+public static class ReplyLengthTests
+{
+	public static NpcState Npc(Action<NpcState>? set = null)
+	{
+		var n = new NpcState { Id = "test_npc", Name = "Test" };
+		set?.Invoke(n);
+		return n;
+	}
+
+	public static void All()
+	{
+		T.Run("cap 1 keeps the first sentence", () =>
+			T.Eq(SentenceLimiter.Trim("I am. Sicart, at your service.", 1), "I am."));
+		T.Run("ellipsis then lowercase is one sentence", () =>
+			T.Eq(SentenceLimiter.Trim("Well... maybe. Go on.", 1), "Well... maybe."));
+		T.Run("punctuation inside an action beat doesn't count", () =>
+			T.Eq(SentenceLimiter.Trim("*glances up. slowly* I am here. Go.", 1), "*glances up. slowly* I am here."));
+		T.Run("closing quote stays with its sentence", () =>
+			T.Eq(SentenceLimiter.Trim("He said \"no.\" Then left.", 1), "He said \"no.\""));
+		T.Run("text within the limit is unchanged", () =>
+			T.Eq(SentenceLimiter.Trim("One. Two.", 3), "One. Two."));
+		T.Run("a decimal isn't a sentence end", () =>
+			T.Eq(SentenceLimiter.Trim("It costs 3.5 marks. Pay up.", 1), "It costs 3.5 marks."));
+		T.Run("streaming: a trailing full stop is undecided", () =>
+			T.Eq(SentenceLimiter.EndOfSentences("I am.", 1, atEnd: false), -1));
+		T.Run("streaming: decided once the next word arrives", () =>
+			T.Eq(SentenceLimiter.EndOfSentences("I am. S", 1, atEnd: false), 5));
+		T.Run("question and exclamation marks end sentences", () =>
+			T.Eq(SentenceLimiter.Trim("Who? Me! Never.", 2), "Who? Me!"));
+
+		T.Run("exhausted NPC: 1 sentence", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.PhysicalState.Exhaustion = 0.9f)), 1));
+		T.Run("furious NPC: 1 sentence", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.EmotionalState.Anger = 0.85f)), 1));
+		T.Run("wary NPC: 2 sentences", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.EmotionalState.Suspicion = 0.65f)), 2));
+	}
+}

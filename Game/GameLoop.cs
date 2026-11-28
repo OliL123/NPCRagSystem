@@ -941,6 +941,14 @@ public class GameLoop
             return CommandResult.Ok;
         }
 
+        // Check the authored world against the knowledge-gate rules: unknown tags, unreachable
+        // clues, items nobody can say, memories restating the persona.
+        if (input.Equals("validate", StringComparison.OrdinalIgnoreCase))
+        {
+            NPCRAGSystem.Knowledge.KnowledgeValidator.Print(_pipeline.ValidateKnowledge());
+            return CommandResult.Ok;
+        }
+
         if (input.Equals("forget", StringComparison.OrdinalIgnoreCase))
         {
             if (activeNpc == null) return NeedsNpc("forget");

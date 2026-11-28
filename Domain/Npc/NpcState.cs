@@ -38,6 +38,30 @@ public class NpcState
 	[JsonPropertyName("passions")]
 	public List<string> Passions { get; set; } = new();
 
+	// Knowledge-gate scope: what this person could know about. Tags like "district:outer_ring",
+	// "trade:mason", "class:working", "family:hevrath" (all listed in knowledge_tags.json).
+	// "npc:<id>" and "everyone" are implicit.
+	[JsonPropertyName("knowledge_tags")]
+	public List<string> KnowledgeTags { get; set; } = new();
+
+	// Optional plain statement of the NPC's standing, used so they can explain not knowing
+	// something in character ("I'm not the scholarly type"). Empty = taken from their class
+	// tag's default in knowledge_tags.json.
+	[JsonPropertyName("standing")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+	public string? Standing { get; set; }
+
+	// Every tag this NPC holds, including the implicit ones.
+	public HashSet<string> EffectiveTags()
+	{
+		var tags = new HashSet<string>(KnowledgeTags, StringComparer.OrdinalIgnoreCase)
+		{
+			$"npc:{Id}",
+			"everyone",
+		};
+		return tags;
+	}
+
 	[JsonPropertyName("emotional_state")]
 	public NpcEmotionalState EmotionalState { get; set; } = new();
 

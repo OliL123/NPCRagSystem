@@ -42,4 +42,10 @@ public class RagPipelineConfig
 	// the model that generated it.
 	public TrainingDataLogger? TrainingLogger { get; init; }
 	public string PrimaryModelName { get; init; } = "model";
+
+	// Knowledge gate: allowed tags, and shared knowledge (district cards, the case).
+	public NPCRAGSystem.Knowledge.KnowledgeTagRegistry KnowledgeTags { get; init; } =
+		NPCRAGSystem.Knowledge.KnowledgeTagRegistry.Empty;
+	public NPCRAGSystem.Knowledge.KnowledgeStore KnowledgeStore { get; init; } =
+		NPCRAGSystem.Knowledge.KnowledgeStore.Empty;
 }

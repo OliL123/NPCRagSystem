@@ -7,6 +7,13 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+	<!-- The test project lives under tests/ with its own csproj; keep its sources (and its
+	     generated obj/ files) out of this project's default compile glob. -->
+	<ItemGroup>
+		<Compile Remove="tests\**" />
+		<None Remove="tests\**" />
+	</ItemGroup>
+
 	<ItemGroup>
 		<Content Include="Data\**\*">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

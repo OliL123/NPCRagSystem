@@ -1,0 +1,110 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using NPCRAGSystem.Domain.Knowledge;
+using NPCRAGSystem.Domain.Npc;
+
+namespace NPCRAGSystem.Knowledge;
+
+// Shared knowledge that isn't in any one NPC's record: district cards (Data/World/districts.json)
+// and the case (Data/World/case/*.json). Every entry is a knowledge item (an NpcMemory with gate
+// fields). NPCs' own world_memories stay in their records; KnowledgeGate looks at both.
+public class KnowledgeStore
+{
+	public class District
+	{
+		[JsonPropertyName("id")] public string Id { get; set; } = string.Empty;
+		[JsonPropertyName("name")] public string Name { get; set; } = string.Empty;
+		[JsonPropertyName("region")] public string Region { get; set; } = string.Empty;
+		[JsonPropertyName("location_ids")] public List<string> LocationIds { get; set; } = new();
+		[JsonPropertyName("speech")] public string Speech { get; set; } = string.Empty;
+		[JsonPropertyName("on_sight")] public string OnSight { get; set; } = string.Empty;
+		[JsonPropertyName("facts")] public List<NpcMemory> Facts { get; set; } = new();
+		[JsonPropertyName("customs")] public List<NpcMemory> Customs { get; set; } = new();
+		[JsonPropertyName("rumours")] public List<NpcMemory> Rumours { get; set; } = new();
+		[JsonPropertyName("tensions")] public List<NpcMemory> Tensions { get; set; } = new();
+	}
+
+	private class DistrictFile
+	{
+		[JsonPropertyName("districts")] public List<District> Districts { get; set; } = new();
+	}
+
+	private class CaseFile
+	{
+		[JsonPropertyName("items")] public List<NpcMemory> Items { get; set; } = new();
+	}
+
+	public IReadOnlyList<District> Districts { get; }
+
+	// All shared items, with defaults applied: a district item with no known_by belongs to that
+	// district; shared items default to "retrieved" delivery.
+	public IReadOnlyList<NpcMemory> Items { get; }
+
+	// Which file each item came from, for validator messages.
+	public IReadOnlyDictionary<string, string> SourceOf { get; }
+
+	public KnowledgeStore(List<District> districts, List<(NpcMemory Item, string Source)> caseItems)
+	{
+		var items = new List<NpcMemory>();
+		var source = new Dictionary<string, string>();
+
+		foreach (var d in districts)
+		{
+			void Add(IEnumerable<NpcMemory> list, string defaultNature)
+			{
+				foreach (var m in list)
+				{
+					if (m.KnownBy is null || m.KnownBy.Count == 0) m.KnownBy = new() { $"district:{d.Id}" };
+					m.Delivery ??= Delivery.Retrieved;
+					if (string.IsNullOrEmpty(m.Nature) || m.Nature == MemoryNature.Fact) m.Nature = defaultNature;
+					items.Add(m);
+					source.TryAdd(m.Id, $"districts.json ({d.Id})");
+				}
+			}
+			Add(d.Facts, MemoryNature.Fact);
+			Add(d.Customs, MemoryNature.Fact);
+			Add(d.Rumours, MemoryNature.Rumour);
+			Add(d.Tensions, MemoryNature.Fact);
+		}
+
+		foreach (var (m, file) in caseItems)
+		{
+			m.Delivery ??= Delivery.Retrieved;
+			items.Add(m);
+			source.TryAdd(m.Id, file);
+		}
+
+		Districts = districts;
+		Items = items;
+		SourceOf = source;
+	}
+
+	public static KnowledgeStore Empty { get; } = new(new(), new());
+
+	public static async Task<KnowledgeStore> LoadAsync(string worldDir)
+	{
+		var districts = new List<District>();
+		var districtsPath = Path.Combine(worldDir, "districts.json");
+		if (File.Exists(districtsPath))
+		{
+			var file = JsonSerializer.Deserialize<DistrictFile>(await File.ReadAllTextAsync(districtsPath));
+			districts = file?.Districts ?? new();
+		}
+
+		var caseItems = new List<(NpcMemory, string)>();
+		var caseDir = Path.Combine(worldDir, "case");
+		if (Directory.Exists(caseDir))
+		{
+			foreach (var path in Directory.GetFiles(caseDir, "*.json").OrderBy(p => p))
+			{
+				var file = JsonSerializer.Deserialize<CaseFile>(await File.ReadAllTextAsync(path));
+				foreach (var item in file?.Items ?? new())
+					caseItems.Add((item, $"case/{Path.GetFileName(path)}"));
+			}
+		}
+
+		var store = new KnowledgeStore(districts, caseItems);
+		Console.WriteLine($"  Knowledge loaded. {districts.Count} district card(s), {store.Items.Count} shared item(s).");
+		return store;
+	}
+}

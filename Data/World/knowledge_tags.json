@@ -1,0 +1,28 @@
+{
+  "_comment": "Every tag a knowledge item's known_by or an NPC's knowledge_tags may use. The validator rejects anything not listed here, so a typo fails at load instead of quietly making someone know nothing. 'npc:<id>' and 'everyone' are implicit and need no entry. A class tag's 'standing' is the default line that lets an NPC of that class say they don't know something in character; an NPC's own 'standing' field overrides it. Trades, families and groups are added as NPCs and the case are tagged.",
+  "tags": {
+    "district:outer_ring":  { "description": "lives or works in the Outer Ring of Antitheis" },
+    "district:mid_city":    { "description": "lives or works in Mid City" },
+    "district:inner_ward":  { "description": "lives or works in the Inner Ward, among the Houses" },
+    "district:undermarket": { "description": "part of the Undermarket beneath the city" },
+    "district:collegium":   { "description": "of the Collegium" },
+    "district:south_gate":  { "description": "posted at or living by the South Gate" },
+    "district:gate_markets":{ "description": "the near-wall markets outside Antitheis" },
+    "district:carvallen":   { "description": "lives in Carvallen, the logging town on the Northern Road" },
+    "district:lathvel":     { "description": "lives in Lathvel" },
+
+    "class:working":  { "description": "working people: labourers, trades, servants",
+                        "standing": "You're working folk. Book learning, court business and the doings of the Houses are beyond you, and you'd say so plainly." },
+    "class:merchant": { "description": "traders, shopkeepers, innkeepers",
+                        "standing": "You know trade, prices and people. Scholarly matters and the inner business of the Houses are not your world." },
+    "class:noble":    { "description": "members of the Houses",
+                        "standing": "You were raised among the Houses. What things cost in the market or how a day's labour goes, you'd have little idea." },
+    "class:scholar":  { "description": "Collegium-educated",
+                        "standing": "You were educated at the Collegium, but you know the limits of what you know and won't pretend past them." },
+    "class:clergy":   { "description": "priests and keepers of a faith",
+                        "standing": "You know your faith and your flock. Worldly business beyond that, you'd admit you don't follow." },
+
+    "group:bridge_witnesses": { "description": "the case: those who know what happened on Tailor's Bridge" },
+    "group:scandal_insiders": { "description": "the case: the select few who know the truth of the detective's disgrace" }
+  }
+}

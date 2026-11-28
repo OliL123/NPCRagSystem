@@ -46,4 +46,63 @@ public class NpcMemory
 	// Set when claimed by an episodic memory
 	[JsonPropertyName("episode_id")]
 	public string? EpisodeId { get; set; } = null;
+
+	// ── Knowledge gate fields (docs/design/knowledge_gate.md) ───────────────────────────
+	// Authored knowledge — an NPC's world_memories, district card facts, case clues — passes
+	// through KnowledgeGate before it can reach a prompt. All optional: an item without them
+	// behaves as before (public, always shown to its owner). Left out of saved files when unset.
+
+	// Who could know this: tags like "district:outer_ring", "group:bridge_witnesses". An NPC
+	// qualifies if they hold any of them. Null/empty = only the NPC whose record it's in.
+	[JsonPropertyName("known_by")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public List<string>? KnownBy { get; set; }
+
+	// "always" (a candidate every turn) or "retrieved" (only when relevant to what was said).
+	// Null = always for an NPC's own memories, retrieved for district/case items.
+	[JsonPropertyName("delivery")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Delivery { get; set; }
+
+	// "public", "guarded" or "secret". Null = public.
+	[JsonPropertyName("disclosure")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? DisclosureValue { get; set; }
+
+	[JsonIgnore]
+	public string Disclosure => DisclosureValue ?? Knowledge.Disclosure.Public;
+
+	// Trust in the player needed before a guarded/secret item is told.
+	[JsonPropertyName("trust_required")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+	public float TrustRequired { get; set; }
+
+	// Player flags (clues found, story beats) that must all be set first.
+	[JsonPropertyName("requires_flags")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public List<string>? RequiresFlags { get; set; }
+
+	// How firmly the NPC holds this, 0–1. 1 = can't be talked out of it. Null = 1.
+	[JsonPropertyName("certainty")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public float? CertaintyValue { get; set; }
+
+	[JsonIgnore]
+	public float Certainty => CertaintyValue ?? 1f;
+
+	// Runtime doubt from gaslighting (not yet built), subtracted from Certainty.
+	[JsonPropertyName("doubt")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+	public float Doubt { get; set; }
+
+	// For rumours: is it actually true? "true", "false" or "partial". Never shown to the model;
+	// it lets the world stay consistent about its own lies.
+	[JsonPropertyName("truth")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Truth { get; set; }
+
+	// When the NPC tells the player this, the player gains this flag (a clue found).
+	[JsonPropertyName("reveals_flag")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? RevealsFlag { get; set; }
 }

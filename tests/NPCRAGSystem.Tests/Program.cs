@@ -1,0 +1,12 @@
+using NPCRAGSystem.Tests;
+
+Console.WriteLine("Reply length");
+ReplyLengthTests.All();
+
+Console.WriteLine("\nLLM JSON parsing");
+JsonTests.All();
+
+Console.WriteLine("\nKnowledge validator");
+ValidatorTests.All();
+
+return T.Summary();
