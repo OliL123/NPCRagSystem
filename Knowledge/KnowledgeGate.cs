@@ -1,16 +1,170 @@
+using NPCRAGSystem.Domain.Knowledge;
 using NPCRAGSystem.Domain.Npc;
 
 namespace NPCRAGSystem.Knowledge;
 
-// Decides what authored knowledge may reach an NPC's prompt (docs/design/knowledge_gate.md).
+public enum GateOutcome
+{
+	Hidden,    // never reaches the prompt
+	Known,     // the NPC knows it and will say it
+	Guarded,   // the NPC knows it but is holding it back from this person, for now
+	Doubted,   // the NPC knew it, but has been talked into doubting it (gaslighting)
+}
+
+// Everything the gate needs about this moment. Built fresh every turn.
+public sealed record GateContext(
+	NpcState Npc,
+	IReadOnlySet<string> PlayerFlags,
+	float Trust,
+	bool LooseLips);
+
+// The gate's verdict for one turn. Known/Guarded/Doubted go to the prompt; Reveals are Known
+// items whose reveals_flag the player gains this turn (a clue found).
+public sealed class GateResult
+{
+	public List<NpcMemory> Known { get; } = new();
+	public List<NpcMemory> Guarded { get; } = new();
+	public List<NpcMemory> Doubted { get; } = new();
+	public List<NpcMemory> Reveals { get; } = new();
+
+	// Why each candidate ended where it did, for the debug log.
+	public List<(NpcMemory Item, GateOutcome Outcome, string Reason)> Trace { get; } = new();
+
+	public static GateResult Empty { get; } = new();
+}
+
+// Decides what authored knowledge may reach an NPC's prompt (docs/design/knowledge_gate.md,
+// section 5). Code decides access; the model only voices what survives. Order:
+//   1 scope  2 relevance  3 flags  4 disclosure  5 doubt
 public static class KnowledgeGate
 {
-	// Could this NPC know this shared item at all? (Scope, spec section 5 step 1.) An NPC's own
-	// world_memories are always in scope for them; this is for items outside their record.
+	// Guarded items within this much of trust_required show as "holding back" instead of hidden.
+	public const float NearMargin = 0.15f;
+
+	// Effective certainty below this, after gaslighting doubt, makes an item Doubted.
+	public const float DoubtThreshold = 0.5f;
+
+	// Could this NPC know this shared item at all? An NPC's own world_memories are always in
+	// scope for them; this is for items outside their record.
 	public static bool InScope(NpcMemory item, NpcState npc)
 	{
 		if (item.KnownBy is not { Count: > 0 }) return false;
 		var tags = npc.EffectiveTags();
 		return item.KnownBy.Any(tags.Contains);
+	}
+
+	// Steps 3–5 for one item that has already passed scope and relevance.
+	public static GateOutcome Evaluate(NpcMemory item, GateContext ctx, out string reason)
+	{
+		// 3. Flags: every required clue/story beat must be held. Never partially visible.
+		var missing = (item.RequiresFlags ?? new()).Where(f => !ctx.PlayerFlags.Contains(f)).ToList();
+		if (missing.Count > 0)
+		{
+			reason = $"needs flag(s) {string.Join(", ", missing)}";
+			return GateOutcome.Hidden;
+		}
+
+		// 4. Disclosure.
+		GateOutcome outcome;
+		switch (item.Disclosure)
+		{
+			case Disclosure.Secret:
+				if (ctx.Trust >= item.TrustRequired) { outcome = GateOutcome.Known; reason = "secret, trusted"; }
+				else
+				{
+					// Secrets are never shown as "holding back": small models give those away.
+					reason = $"secret, trust {ctx.Trust:F2} < {item.TrustRequired:F2}";
+					return GateOutcome.Hidden;
+				}
+				break;
+
+			case Disclosure.Guarded:
+				if (ctx.Trust >= item.TrustRequired) { outcome = GateOutcome.Known; reason = "guarded, trusted"; }
+				else if (ctx.Trust >= item.TrustRequired - NearMargin) { outcome = GateOutcome.Guarded; reason = "guarded, trust just short"; }
+				else if (ctx.LooseLips) { outcome = GateOutcome.Guarded; reason = "guarded, loose lips"; }
+				else
+				{
+					reason = $"guarded, trust {ctx.Trust:F2} < {item.TrustRequired:F2}";
+					return GateOutcome.Hidden;
+				}
+				break;
+
+			default:
+				outcome = GateOutcome.Known;
+				reason = "public";
+				break;
+		}
+
+		// 5. Doubt: gaslighting has worn the certainty down.
+		if (item.Doubt > 0f && item.Certainty - item.Doubt < DoubtThreshold)
+		{
+			reason += ", doubted";
+			return GateOutcome.Doubted;
+		}
+
+		return outcome;
+	}
+
+	// The full gate for one turn.
+	//   shared      — district/case items (scope-checked here)
+	//   relevance   — similarity of an item to what the player just said, or null if unknown
+	//   retrievedCap, minRelevance — how many "retrieved" items may be candidates, and how relevant
+	//   revealMin   — a reveals_flag item is disclosed only if it's the most relevant retrieved
+	//                 candidate and at least this relevant (the player is asking about it)
+	public static GateResult Run(
+		GateContext ctx,
+		IEnumerable<NpcMemory> shared,
+		Func<NpcMemory, float?> relevance,
+		int retrievedCap = 4,
+		float minRelevance = float.MinValue,
+		float revealMin = float.MaxValue)
+	{
+		var result = new GateResult();
+		var npc = ctx.Npc;
+
+		// 1. Scope. Own memories default to "always"; shared items default to "retrieved".
+		var always = new List<NpcMemory>();
+		var retrievable = new List<NpcMemory>();
+		foreach (var m in npc.WorldMemories)
+			((m.Delivery ?? Delivery.Always) == Delivery.Always ? always : retrievable).Add(m);
+		foreach (var m in shared)
+		{
+			if (!InScope(m, npc)) continue;
+			((m.Delivery ?? Delivery.Retrieved) == Delivery.Always ? always : retrievable).Add(m);
+		}
+
+		// 2. Relevance: retrieved items compete for a few slots, most relevant first.
+		var ranked = retrievable
+			.Select(m => (Item: m, Score: relevance(m)))
+			.Where(x => x.Score.HasValue && x.Score.Value >= minRelevance)
+			.OrderByDescending(x => x.Score!.Value)
+			.Take(retrievedCap)
+			.ToList();
+
+		foreach (var x in retrievable.Except(ranked.Select(r => r.Item)))
+			result.Trace.Add((x, GateOutcome.Hidden, "not relevant to this line"));
+
+		var candidates = always.Concat(ranked.Select(r => r.Item));
+		var topRetrieved = ranked.Count > 0 && ranked[0].Score!.Value >= revealMin ? ranked[0].Item : null;
+
+		foreach (var item in candidates)
+		{
+			var outcome = Evaluate(item, ctx, out var reason);
+			result.Trace.Add((item, outcome, reason));
+			switch (outcome)
+			{
+				case GateOutcome.Known:
+					result.Known.Add(item);
+					// 6. Discovery: told when asked about it directly, and only once.
+					if (item == topRetrieved && !string.IsNullOrWhiteSpace(item.RevealsFlag)
+						&& !ctx.PlayerFlags.Contains(item.RevealsFlag))
+						result.Reveals.Add(item);
+					break;
+				case GateOutcome.Guarded: result.Guarded.Add(item); break;
+				case GateOutcome.Doubted: result.Doubted.Add(item); break;
+			}
+		}
+
+		return result;
 	}
 }

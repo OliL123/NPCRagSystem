@@ -6,6 +6,9 @@ ReplyLengthTests.All();
 Console.WriteLine("\nLLM JSON parsing");
 JsonTests.All();
 
+Console.WriteLine("\nKnowledge gate");
+GateTests.All();
+
 Console.WriteLine("\nKnowledge validator");
 ValidatorTests.All();
 
