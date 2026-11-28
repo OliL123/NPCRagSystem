@@ -72,11 +72,11 @@ public class GameLoop
             Console.WriteLine("Commands: 'move' | 'leave' | 'stats' | 'time' | 'talk <npc>' | " +
                               "'wm <note> [| <flavour>] [| !]' | 'debug <npc> <attr> <val>' | " +
                               "'tag <good|edit|discard> [texture] [| note]' | 'forget' | 'reset <npc>' | " +
-                              $"'collect <on|off>' | 'advance <Nh | Nd>' | 'setloc <loc>'{compareHint} | 'quit'  [dev]");
+                              $"'collect <on|off>' | 'advance <Nh | Nd>' | 'setloc <loc>' | 'journal' | 'validate'{compareHint} | 'quit'  [dev]");
         }
         else
         {
-            Console.WriteLine("Commands: 'move' | 'leave' | 'time' | 'quit'");
+            Console.WriteLine("Commands: 'move' | 'leave' | 'time' | 'journal' | 'quit'");
         }
         Console.WriteLine();
 
@@ -845,6 +845,17 @@ public class GameLoop
                 ConsoleEx.Dim($"[time] Day {_gameStateManager.CurrentDay}, {_gameStateManager.CurrentHour:D2}:{_gameStateManager.CurrentMinute:D2} — {WorldContext.WeatherFromDay(_gameStateManager.CurrentDay)}");
                 return CommandResult.Ok;
             }
+        }
+
+        // What the player has found out so far, in the order they found it.
+        if (input.Equals("journal", StringComparison.OrdinalIgnoreCase))
+        {
+            var entries = _playerStateManager.Journal;
+            if (entries.Count == 0) ConsoleEx.Dim("[journal] Nothing noted yet.");
+            else
+                foreach (var e in entries)
+                    ConsoleEx.Dim($"[journal] Day {e.Day}, from {e.Source}: {e.Text}");
+            return CommandResult.Ok;
         }
 
         // Everything below is developer-only. With dev mode off these words fall through as

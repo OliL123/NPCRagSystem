@@ -65,6 +65,33 @@ public static class PromptTests
 			T.True(p.Contains("you don't know it") && p.Contains("You're working folk."), "standing missing");
 		});
 
+		T.Run("a clue being asked about is marked to be told", () =>
+		{
+			var n = new NpcState { Id = "leni", Name = "Leni", KnowledgeTags = new() { "district:outer_ring" } };
+			var clue = new NpcMemory
+			{
+				Id = "rail", Content = "The east rail was already broken that night.",
+				KnownBy = new() { "district:outer_ring" }, RevealsFlag = "rail.found",
+			};
+			var gate = KnowledgeGate.Run(new GateContext(n, new HashSet<string>(), 0f, false), new[] { clue }, _ => 0.9f, revealMin: 0.8f);
+			var p = PersonaBuilder.Build(n, knowledge: gate);
+			T.True(p.Contains("you'll tell them:) The east rail"), "reveal marker missing");
+		});
+
+		T.Run("a discovery is recorded once", () =>
+		{
+			var path = Path.Combine(Path.GetTempPath(), $"npcrag_test_{Guid.NewGuid():N}.json");
+			try
+			{
+				var ps = new NPCRAGSystem.State.Managers.PlayerStateManager(path, new NPCRAGSystem.Domain.PlayerState());
+				T.True(ps.RecordDiscoveryAsync("rail.found", "The rail was broken.", "Leni", 2).Result, "first record");
+				T.True(!ps.RecordDiscoveryAsync("rail.found", "The rail was broken.", "Leni", 3).Result, "second record should be refused");
+				T.Eq(ps.Journal.Count, 1, "journal entries");
+				T.True(ps.Flags.Contains("rail.found"), "flag set");
+			}
+			finally { if (File.Exists(path)) File.Delete(path); }
+		});
+
 		T.Run("rumours are framed as word going round", () =>
 		{
 			var n = new NpcState { Id = "x", Name = "X" };

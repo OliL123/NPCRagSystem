@@ -246,6 +246,19 @@ public class RagPipeline
 			_primaryModelName, npcId, npc.Name, systemPrompt, userQuery, response,
 			BuildStateSnapshot(npc), turnIndex);
 
+		// ── Discovery ──────────────────────────────────────────────────────────
+		// A clue the gate cleared for telling, and the player was asking about, is found. The code
+		// records it (flag + journal, in the authored wording); it doesn't depend on parsing the reply.
+		if (_playerState != null)
+			foreach (var clue in gate.Reveals)
+				if (await _playerState.RecordDiscoveryAsync(clue.RevealsFlag!, clue.Content, npc.Name, _gameState.CurrentDay,
+						_systemConfig.PersistsGameState))
+				{
+					Console.ForegroundColor = ConsoleColor.Green;
+					Console.WriteLine($"  [Noted in your journal: {clue.Content}]");
+					Console.ResetColor();
+				}
+
 		// ── Post-turn memory work (background) ─────────────────────────────────
 		// Memory extraction, scar-tissue compression and the NPC-state save run while the
 		// player reads and types, so the prompt returns immediately. This is flushed before

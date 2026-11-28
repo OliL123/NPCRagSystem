@@ -260,7 +260,16 @@ public static class PersonaBuilder
 		if (known.Count > 0)
 		{
 			persona.Append("\n\n[WHAT YOU KNOW]\n");
-			foreach (var m in known) persona.Append(Line(m)).Append('\n');
+			foreach (var m in known)
+			{
+				// A clue the player is asking about, which the NPC is willing to share: say so plainly,
+				// or small models hedge it away.
+				if (gate.Reveals.Contains(m))
+					persona.Append("- (They're asking about this, and you'll tell them:) ")
+						.Append(ExpandRecency(m.Content, m.Timestamp, world)).Append('\n');
+				else
+					persona.Append(Line(m)).Append('\n');
+			}
 		}
 
 		persona.Append("\nIf you're asked about something that isn't covered here and isn't ordinary for someone " +

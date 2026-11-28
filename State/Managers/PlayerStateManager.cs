@@ -62,6 +62,17 @@ public class PlayerStateManager : IPlayerState
 
     public bool HasFlag(string flag) => _state.Flags.Contains(flag);
     public IReadOnlyCollection<string> Flags => _state.Flags;
+    public IReadOnlyList<JournalEntry> Journal => _state.Journal;
+
+    // A clue found: set its flag and record it in the journal. Returns false if already known.
+    public async Task<bool> RecordDiscoveryAsync(string flag, string text, string source, int day, bool persist = true)
+    {
+        if (_state.Flags.Contains(flag)) return false;
+        _state.Flags.Add(flag);
+        _state.Journal.Add(new JournalEntry { Flag = flag, Text = text, Source = source, Day = day });
+        if (persist) await SaveAsync();
+        return true;
+    }
 
     public async Task SetFlagAsync(string flag, bool persist = true)
     {
