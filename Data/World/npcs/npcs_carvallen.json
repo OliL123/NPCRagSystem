@@ -22,6 +22,12 @@
         "Local information on the northern region",
         "the northern garrison years"
       ],
+      "knowledge_tags": [
+        "district:carvallen",
+        "family:maret",
+        "trade:innkeeper",
+        "class:merchant"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.05,
@@ -205,6 +211,12 @@
         "quilting",
         "her grandchildren"
       ],
+      "knowledge_tags": [
+        "district:carvallen",
+        "family:maret",
+        "trade:innkeeper",
+        "class:merchant"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.05,
@@ -276,6 +288,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -378,6 +392,12 @@
         "good logging practices",
         "drinking in comfortable silence"
       ],
+      "knowledge_tags": [
+        "district:carvallen",
+        "family:ashwick",
+        "trade:logger",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.35,
@@ -461,6 +481,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -593,6 +615,11 @@
         "Tailor's Bridge in Antitheis",
         "the road and wherever it goes next"
       ],
+      "knowledge_tags": [
+        "district:carvallen",
+        "trade:merchant",
+        "class:merchant"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.15,
@@ -628,6 +655,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -652,6 +681,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -664,6 +695,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -768,6 +801,12 @@
         "the warm forge and the farrier's trade, so near and so far",
         "the draught horses, who ask nothing of him"
       ],
+      "knowledge_tags": [
+        "district:carvallen",
+        "family:drevan",
+        "trade:logger",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.1,
         "grief": 0.1,
@@ -839,6 +878,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -904,6 +945,12 @@
         "knocking the polish off anyone who holds himself above this town",
         "drink and a good scrap at the Sleeping Hound",
         "arm-wrestling the crew for coin"
+      ],
+      "knowledge_tags": [
+        "district:carvallen",
+        "family:drevan",
+        "trade:logger",
+        "class:working"
       ],
       "emotional_state": {
         "fear": 0.05,
@@ -976,6 +1023,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -1041,6 +1090,11 @@
         "the ox-team and the rhythm of the long haul south",
         "travellers' tales of the far places he'll never go",
         "a quiet pint at the end of a run"
+      ],
+      "knowledge_tags": [
+        "district:carvallen",
+        "trade:carter",
+        "class:working"
       ],
       "emotional_state": {
         "fear": 0.05,

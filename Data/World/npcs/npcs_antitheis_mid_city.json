@@ -21,6 +21,12 @@
         "keeping my traditions alive",
         "making sure my regulars are well taken care of"
       ],
+      "knowledge_tags": [
+        "district:mid_city",
+        "trade:innkeeper",
+        "class:merchant",
+        "faith:old_ways"
+      ],
       "emotional_state": {
         "fear": 0.2,
         "grief": 0.3,
@@ -56,6 +62,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         },
         {
@@ -68,6 +76,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -80,6 +90,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         }
       ],
@@ -168,6 +180,12 @@
         "geography",
         "folk practices and traditions"
       ],
+      "knowledge_tags": [
+        "district:mid_city",
+        "family:carantis",
+        "trade:scholar",
+        "class:scholar"
+      ],
       "emotional_state": {
         "fear": 0.4,
         "grief": 0.2,
@@ -203,6 +221,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         },
         {
@@ -215,6 +235,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         },
         {
@@ -227,6 +249,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         }
       ],
@@ -340,6 +364,12 @@
         "the farm and figuring it out",
         "the wheat field dream",
         "hiking and the lakes"
+      ],
+      "knowledge_tags": [
+        "district:carvallen",
+        "family:varenne",
+        "trade:farmer",
+        "class:working"
       ],
       "emotional_state": {
         "fear": 0.1,
@@ -536,6 +566,12 @@
         "the farm and the children",
         "the lakes in summer"
       ],
+      "knowledge_tags": [
+        "district:carvallen",
+        "family:varenne",
+        "trade:farmer",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.05,
@@ -571,6 +607,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -712,6 +750,12 @@
         "taking care of his mom",
         "doing better"
       ],
+      "knowledge_tags": [
+        "district:mid_city",
+        "district:outer_ring",
+        "trade:musician",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.15,
         "grief": 0.2,
@@ -771,6 +815,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -783,6 +829,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -795,6 +843,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -921,6 +971,11 @@
         "the problem with the outer ring",
         "Estoban"
       ],
+      "knowledge_tags": [
+        "district:mid_city",
+        "trade:clerk",
+        "class:professional"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.05,
@@ -968,6 +1023,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1016,6 +1073,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         }
       ],
@@ -1158,6 +1217,12 @@
         "tinkering and making things",
         "his daughters"
       ],
+      "knowledge_tags": [
+        "district:mid_city",
+        "family:dallec",
+        "trade:engineer",
+        "class:professional"
+      ],
       "emotional_state": {
         "fear": 0.15,
         "grief": 0.05,
@@ -1205,6 +1270,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1253,6 +1320,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -1384,6 +1453,12 @@
         "building toward retirement quietly",
         "the ruin garden on Sunday mornings"
       ],
+      "knowledge_tags": [
+        "district:mid_city",
+        "family:dallec",
+        "trade:auctioneer",
+        "class:professional"
+      ],
       "emotional_state": {
         "fear": 0.1,
         "grief": 0.05,
@@ -1443,6 +1518,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1455,6 +1532,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1479,6 +1558,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         }
       ],
@@ -1637,6 +1718,12 @@
         "the freedom from being asked who to become",
         "becoming a part of the outer ring community"
       ],
+      "knowledge_tags": [
+        "district:mid_city",
+        "district:outer_ring",
+        "family:dallec",
+        "class:professional"
+      ],
       "emotional_state": {
         "fear": 0.15,
         "grief": 0.05,
@@ -1672,6 +1759,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1684,6 +1773,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1696,6 +1787,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1708,6 +1801,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1744,6 +1839,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -1899,6 +1996,11 @@
         "micro creatures and city ecosystems",
         "Barn the Third and the naturalist club"
       ],
+      "knowledge_tags": [
+        "district:mid_city",
+        "family:dallec",
+        "class:professional"
+      ],
       "emotional_state": {
         "fear": 0.1,
         "grief": 0,
@@ -1946,6 +2048,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1958,6 +2062,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -1994,6 +2100,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -2096,6 +2204,12 @@
         "Krad, and the life they have built in the middle of what happened to them",
         "the bridge and its culture of making"
       ],
+      "knowledge_tags": [
+        "district:mid_city",
+        "family:carantis",
+        "trade:tailor",
+        "class:merchant"
+      ],
       "emotional_state": {
         "fear": 0.2,
         "grief": 0.3,
@@ -2131,6 +2245,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         },
         {
@@ -2143,6 +2259,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         },
         {
@@ -2277,6 +2395,11 @@
         "knowing more than the appraisers upstairs",
         "the past, carried out of houses and scattered to people who don't care"
       ],
+      "knowledge_tags": [
+        "district:mid_city",
+        "trade:porter",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.25,
@@ -2336,6 +2459,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -2348,6 +2473,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "secret",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         }
       ],

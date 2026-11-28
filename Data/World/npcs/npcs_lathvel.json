@@ -38,6 +38,12 @@
         "the comfort of his visitors",
         "the appearance that everything here is perfectly ordinary"
       ],
+      "knowledge_tags": [
+        "district:lathvel",
+        "trade:merchant",
+        "class:merchant",
+        "group:prophets"
+      ],
       "emotional_state": {
         "fear": 0.3,
         "grief": 0.1,
@@ -73,6 +79,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         },
         {
@@ -85,6 +93,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         },
         {
@@ -97,6 +107,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         }
       ],
@@ -166,6 +178,9 @@
         "warning those who cannot hear him",
         "the truth Halvern buries",
         "any sign that someone sees what is really happening here"
+      ],
+      "knowledge_tags": [
+        "district:lathvel"
       ],
       "emotional_state": {
         "fear": 0.4,
@@ -265,6 +280,12 @@
         "Halvern's approval",
         "making guests feel special"
       ],
+      "knowledge_tags": [
+        "district:lathvel",
+        "trade:innkeeper",
+        "class:working",
+        "group:prophets"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0,
@@ -312,6 +333,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -377,6 +400,11 @@
         "keeping her composure",
         "not being seen as a desperate woman"
       ],
+      "knowledge_tags": [
+        "district:inner_ward",
+        "district:lathvel",
+        "class:merchant"
+      ],
       "emotional_state": {
         "fear": 0.55,
         "grief": 0.25,
@@ -412,6 +440,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -424,6 +454,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -482,6 +514,11 @@
         "bringing the Prophets down",
         "judging whether a stranger can be trusted"
       ],
+      "knowledge_tags": [
+        "district:lathvel",
+        "trade:mercenary",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.3,
         "grief": 0.75,
@@ -517,6 +554,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -529,6 +568,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -541,6 +582,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -606,6 +649,11 @@
         "teaching a curious child the true things",
         "buying the whole place back one day, a fool's dream",
         "a small quiet farm to settle for instead"
+      ],
+      "knowledge_tags": [
+        "district:lathvel",
+        "trade:guide",
+        "class:working"
       ],
       "emotional_state": {
         "fear": 0.05,
@@ -678,6 +726,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],

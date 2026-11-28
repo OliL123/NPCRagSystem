@@ -21,6 +21,11 @@
         "a quiet shift with no incidents",
         "newcomers who do not make his day harder"
       ],
+      "knowledge_tags": [
+        "district:north_gate",
+        "trade:watch",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0,

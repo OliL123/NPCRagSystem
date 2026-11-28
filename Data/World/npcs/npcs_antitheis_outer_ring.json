@@ -57,6 +57,12 @@
         "his children",
         "the masonry — the one thing he knows he does well"
       ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "family:hevrath",
+        "trade:mason",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.45,
         "grief": 0.4,
@@ -104,6 +110,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -116,6 +124,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -128,6 +138,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -140,6 +152,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -152,6 +166,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -294,6 +310,13 @@
         "reconstructing old recipes from descriptions and guesswork",
         "his siblings doing well"
       ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "district:mid_city",
+        "family:hevrath",
+        "trade:cook",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.2,
         "grief": 0.15,
@@ -341,6 +364,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -365,6 +390,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -377,6 +404,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -474,6 +503,12 @@
         "the mechanics of fantastical worlds",
         "paper and ink"
       ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "family:hevrath",
+        "trade:butcher",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.2,
@@ -521,6 +556,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -533,6 +570,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -545,6 +584,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -557,6 +598,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         }
       ],
@@ -654,6 +697,13 @@
         "the fights",
         "getting away with things"
       ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "district:undermarket",
+        "family:hevrath",
+        "trade:fighter",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.1,
@@ -689,6 +739,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -701,6 +753,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -713,6 +767,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -725,6 +781,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -868,6 +926,11 @@
         "studying and passing those exams",
         "Father Sagart's conversations"
       ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "family:hevrath",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.25,
         "grief": 0.1,
@@ -939,6 +1002,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -951,6 +1016,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -963,6 +1030,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -1054,6 +1123,12 @@
         "Leni's education",
         "the small dignities that keep people going"
       ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "trade:priest",
+        "class:clergy",
+        "faith:gospel"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.4,
@@ -1089,6 +1164,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1149,6 +1226,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1161,6 +1240,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         }
       ],
@@ -1274,6 +1355,11 @@
         "the old chants and what they mark",
         "the Hevrath children, grown now"
       ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "class:working",
+        "faith:old_ways"
+      ],
       "emotional_state": {
         "fear": 0.15,
         "grief": 0.55,
@@ -1309,6 +1395,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1345,6 +1433,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1357,6 +1447,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -1453,6 +1545,11 @@
         "Sagart's errands and what he pays in food",
         "making people laugh"
       ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "trade:runner",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.05,
@@ -1488,6 +1585,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1671,6 +1770,11 @@
         "keeping the stall running",
         "not having this conversation"
       ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "trade:cook",
+        "class:merchant"
+      ],
       "emotional_state": {
         "fear": 0.1,
         "grief": 0.1,
@@ -1706,6 +1810,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -1839,6 +1945,11 @@
         "a good payday and a hot meal",
         "pride when a colour comes out right"
       ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "trade:dyer",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.05,
@@ -1886,6 +1997,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1898,6 +2011,8 @@
           "timestamp": "pre-game",
           "credibility": 0.7,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -1941,6 +2056,11 @@
         "the upper ring and a name of his own",
         "good cloth treated as it deserves",
         "the family who went without to place him here"
+      ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "trade:tailor",
+        "class:working"
       ],
       "emotional_state": {
         "fear": 0.05,
@@ -2001,6 +2121,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -2013,6 +2135,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -2056,6 +2180,11 @@
         "the next face in the crowd that might be her",
         "building his company of upstanding men",
         "the mission, which keeps the grief from reaching him"
+      ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "trade:military",
+        "class:working"
       ],
       "emotional_state": {
         "fear": 0.1,
@@ -2140,6 +2269,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "secret",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         }
       ],
@@ -2227,6 +2358,11 @@
         "the north and the family he left",
         "washing the tanyard off, just once, for good"
       ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "trade:tanner",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.15,
         "grief": 0.3,
@@ -2262,6 +2398,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -2298,6 +2436,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],

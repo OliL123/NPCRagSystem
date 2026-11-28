@@ -24,6 +24,10 @@
         "being useful and being liked",
         "knowing things about the city, even when he doesn't"
       ],
+      "knowledge_tags": [
+        "district:gate_markets",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.2,
         "grief": 0.2,
@@ -83,6 +87,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -95,6 +101,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -107,6 +115,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -165,6 +175,11 @@
         "feeding people properly",
         "the stand his family has kept for generations",
         "the hungry children of the queue, whom he quietly feeds"
+      ],
+      "knowledge_tags": [
+        "district:gate_markets",
+        "trade:cook",
+        "class:merchant"
       ],
       "emotional_state": {
         "fear": 0.05,
@@ -225,6 +240,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -237,6 +254,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         }
       ],
@@ -295,6 +314,12 @@
         "never being run off by the watch",
         "clawing your way out of the Outer Ring for good"
       ],
+      "knowledge_tags": [
+        "district:gate_markets",
+        "district:outer_ring",
+        "trade:hawker",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.1,
         "grief": 0,
@@ -330,6 +355,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -342,6 +369,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -393,6 +422,11 @@
         "reliable supply out of the hinterland",
         "never overpaying for anything"
       ],
+      "knowledge_tags": [
+        "district:gate_markets",
+        "trade:merchant",
+        "class:merchant"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0,
@@ -428,6 +462,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -440,6 +476,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -503,6 +541,11 @@
         "getting home before dark",
         "not being cheated by city men again"
       ],
+      "knowledge_tags": [
+        "district:gate_markets",
+        "trade:farmer",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.15,
         "grief": 0.05,
@@ -562,6 +605,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -614,6 +659,11 @@
         "his own hide before anyone's trouble",
         "the small comforts the skim pays for"
       ],
+      "knowledge_tags": [
+        "district:gate_markets",
+        "trade:clerk",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.1,
         "grief": 0.05,
@@ -661,6 +711,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -673,6 +725,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -685,6 +739,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -737,6 +793,11 @@
         "the farm and the life that was taken",
         "keeping her dignity in the dirt"
       ],
+      "knowledge_tags": [
+        "district:gate_markets",
+        "trade:farmer",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.3,
         "grief": 0.45,
@@ -772,6 +833,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -808,6 +871,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -875,6 +940,11 @@
         "drinking the day's faces down to sleep",
         "the luck that put him on the block and not in the yard"
       ],
+      "knowledge_tags": [
+        "district:outer_ring",
+        "trade:foreman",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.1,
         "grief": 0.25,
@@ -922,6 +992,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -934,6 +1006,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -946,6 +1020,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -958,6 +1034,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         }
       ],

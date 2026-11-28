@@ -37,6 +37,13 @@
         "Leni's future",
         "the household routines that give the days shape"
       ],
+      "knowledge_tags": [
+        "district:inner_ward",
+        "district:outer_ring",
+        "family:hevrath",
+        "trade:servant",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.15,
         "grief": 0.45,
@@ -72,6 +79,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -96,6 +105,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -132,6 +143,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -262,6 +275,12 @@
         "the dance — kept entirely separate",
         "understanding what her house demands of her and where she ends"
       ],
+      "knowledge_tags": [
+        "district:inner_ward",
+        "family:catubrix",
+        "trade:military",
+        "class:noble"
+      ],
       "emotional_state": {
         "fear": 0.1,
         "grief": 0.05,
@@ -309,6 +328,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -321,6 +342,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -333,6 +356,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -431,6 +456,12 @@
         "building something that lasts past the generation that built it",
         "the household running correctly"
       ],
+      "knowledge_tags": [
+        "district:inner_ward",
+        "family:corruthis",
+        "trade:mining",
+        "class:noble"
+      ],
       "emotional_state": {
         "fear": 0.25,
         "grief": 0.05,
@@ -466,6 +497,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -490,6 +523,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -626,6 +661,11 @@
         "the household and its people",
         "her friendship with Sereva of House Briganar — the most honest relationship she has"
       ],
+      "knowledge_tags": [
+        "district:inner_ward",
+        "family:corruthis",
+        "class:noble"
+      ],
       "emotional_state": {
         "fear": 0.1,
         "grief": 0.15,
@@ -661,6 +701,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -673,6 +715,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -685,6 +729,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -697,6 +743,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -802,6 +850,11 @@
         "the metalwork and creating intricate form",
         "the magnum opus in the current display that is not for just anyone",
         "going home eventually"
+      ],
+      "knowledge_tags": [
+        "district:inner_ward",
+        "trade:jeweller",
+        "class:merchant"
       ],
       "emotional_state": {
         "fear": 0.05,
@@ -943,6 +996,11 @@
         "the specific pleasure of a shift ending",
         "not knowing things that will cause problems"
       ],
+      "knowledge_tags": [
+        "district:inner_ward",
+        "trade:guard",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.35,
         "grief": 0.05,
@@ -978,6 +1036,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -990,6 +1050,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         },
         {
@@ -1002,6 +1064,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         }
       ],
@@ -1084,6 +1148,11 @@
         "identifying the right moment for the right decision",
         "the people below her in the household, who she is actually fond of"
       ],
+      "knowledge_tags": [
+        "district:inner_ward",
+        "trade:servant",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.2,
         "grief": 0.05,
@@ -1119,6 +1188,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1131,6 +1202,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -1143,6 +1216,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         },
         {
@@ -1155,6 +1230,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         }
       ],
@@ -1235,6 +1312,12 @@
         "the luck — which he finds less interesting than everyone else does",
         "getting to the next job before the bell"
       ],
+      "knowledge_tags": [
+        "district:inner_ward",
+        "district:mid_city",
+        "trade:sweep",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0,
@@ -1270,6 +1353,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1282,6 +1367,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1382,6 +1469,12 @@
         "finding reasons to close files rather than escalate",
         "the question she cannot stop asking herself in quiet moments"
       ],
+      "knowledge_tags": [
+        "district:inner_ward",
+        "family:bituris",
+        "trade:excision",
+        "class:noble"
+      ],
       "emotional_state": {
         "fear": 0.2,
         "grief": 0.4,
@@ -1417,6 +1510,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1429,6 +1524,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -1441,6 +1538,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         },
         {
@@ -1453,6 +1552,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
@@ -1530,6 +1631,11 @@
         "the quiet of an easy post",
         "his wife and the supper waiting"
       ],
+      "knowledge_tags": [
+        "district:inner_ward",
+        "trade:guard",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.05,
@@ -1577,6 +1683,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -1655,6 +1763,12 @@
         "keeping distance from the Outer Ring he came from",
         "the fine ingredients he never had as a boy"
       ],
+      "knowledge_tags": [
+        "district:inner_ward",
+        "district:outer_ring",
+        "trade:cook",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.1,
@@ -1702,6 +1816,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1714,6 +1830,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         },
         {
@@ -1726,6 +1844,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "secret",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],

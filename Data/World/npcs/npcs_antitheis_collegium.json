@@ -23,6 +23,11 @@
         "the world and the people erased centuries before he woke here",
         "to be understood, or once believed"
       ],
+      "knowledge_tags": [
+        "district:collegium",
+        "trade:clockkeeper",
+        "class:working"
+      ],
       "emotional_state": {
         "fear": 0.05,
         "grief": 0.5,
@@ -58,6 +63,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         },
         {
@@ -70,6 +77,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "secret",
+          "trust_required": 0.85,
           "episode_id": null
         },
         {
@@ -82,6 +91,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7,
           "episode_id": null
         },
         {
@@ -94,6 +105,8 @@
           "timestamp": "pre-game",
           "credibility": 1,
           "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
           "episode_id": null
         }
       ],
