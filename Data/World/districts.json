@@ -1,0 +1,110 @@
+{
+  "_comment": "District cards (docs/design/knowledge_gate.md). Every fact is a knowledge item; with no known_by it's known by everyone in that district, and with no delivery it's only brought up when relevant. Sections are always: on_sight, facts, customs, rumours, tensions. '_from' notes say where each item came from in your existing writing; the game ignores them. DRAFT: Outer Ring only, built from existing data, for review.",
+  "districts": [
+    {
+      "id": "outer_ring",
+      "name": "The Outer Ring",
+      "region": "antitheis",
+      "location_ids": ["antitheis_outer_ring", "stool_street", "dogleg_alley", "dye_works", "tannery"],
+      "speech": "city_working",
+      "on_sight": "Outer Seventh Avenue runs dead straight from the North Gate toward the heart of the city, dense and loud and sharp with smoke. Food stalls crowd the side lanes, and the reek of the dye-works and the tannery hangs over the edges.",
+      "facts": [
+        {
+          "id": "outer_ring.hiring_crowd",
+          "content": "Most mornings the labourers gather where the Seventh meets the side lanes, waiting on the gangmasters. Some days there's a hundred men for thirty places.",
+          "_from": "happening avenue_hiring_crowd (Mon-Sat); Raimon"
+        },
+        {
+          "id": "outer_ring.soup_kitchen",
+          "content": "Father Sagart runs a soup kitchen by the chapel every day at midday. The food's plain but it fills you.",
+          "_from": "Father Sagart's memory"
+        },
+        {
+          "id": "outer_ring.chapel_lessons",
+          "content": "On weekdays there are lessons for the children on the chapel steps, letters and sums mostly.",
+          "_from": "happening outer_ring_lessons (Mon-Fri); Peck"
+        },
+        {
+          "id": "outer_ring.stool_street",
+          "content": "Stool Street is food stalls end to end, low stools and cookfires. People eat standing up there and argue over it.",
+          "_from": "location stool_street"
+        },
+        {
+          "id": "outer_ring.dye_works",
+          "content": "The dye-works off the Seventh is what you smell before you see it. The hands there are dyed to the elbow and it won't scrub off.",
+          "_from": "location dye_works; Coll"
+        },
+        {
+          "id": "outer_ring.tannery",
+          "content": "The tannery sits at the city's edge by the water, downwind of everything. It's the lowest paid work there is, and some of the hands are there on debt they can't work off.",
+          "_from": "location tannery; Bram"
+        },
+        {
+          "id": "outer_ring.dogleg_alley",
+          "content": "Dogleg Alley bends sharp halfway down, so you can't see the end from the mouth. It's where people go when they'd rather not be seen going anywhere.",
+          "_from": "location dogleg_alley"
+        },
+        {
+          "id": "outer_ring.way_down",
+          "content": "Past the dogleg there's a hatch that goes down to the Undermarket, if you know where to look.",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
+          "_from": "location dogleg_alley / undermarket connection; Herve watches the hatch"
+        },
+        {
+          "id": "outer_ring.gospel_wells",
+          "content": "The Outer Ring gets its water from the Gospel wells.",
+          "_from": "Sorvel's persona (water network ends at the Gospel wells of the Outer Ring)"
+        },
+        {
+          "id": "outer_ring.rooftop_races",
+          "content": "On Sunday afternoons the rooftop kids race planks down the long tile runs. Peck, from above the dye-works, runs it for a prize coin.",
+          "_from": "Peck; Aria"
+        }
+      ],
+      "customs": [
+        {
+          "id": "outer_ring.old_ways_at_home",
+          "content": "Some of the old families still keep the old ways quietly at home: a chant in the morning, grain on the sill, a fire that's never let go out. Nobody talks about it with outsiders, not with Bituris about.",
+          "disclosure": "guarded",
+          "trust_required": 0.4,
+          "_from": "Telvric, Vercinna, Eluned; the hearth faith"
+        }
+      ],
+      "rumours": [
+        {
+          "id": "outer_ring.rumour.deep_tunnels",
+          "content": "They say the tunnels under the city go back further than anyone's mapped, and there are things in the deep sections nobody has a name for.",
+          "_from": "Brek's memory. truth: yours to set"
+        },
+        {
+          "id": "outer_ring.rumour.dye_gets_in",
+          "content": "Folk say the dye gets into a man, and the old hands at the works don't last.",
+          "_from": "Coll's memory. truth: yours to set"
+        }
+      ],
+      "tensions": [
+        {
+          "id": "outer_ring.bituris_raids",
+          "content": "The Excision, House Bituris's people, raid homes for shrines and old practices. When Bituris men are on the avenue, people keep their heads down and their doors shut.",
+          "_from": "Veldael (raids on cellar shrines); Telvric"
+        },
+        {
+          "id": "outer_ring.sagart_sent_down",
+          "content": "Father Sagart was sent down from the Mid City for saying uncomfortable things to comfortable people. Folk here like him the better for it.",
+          "_from": "Father Sagart; Leni"
+        },
+        {
+          "id": "outer_ring.stall_fees",
+          "content": "The market fees for the stalls went up again this season.",
+          "_from": "Brannoth"
+        },
+        {
+          "id": "outer_ring.resent_the_ward",
+          "content": "There's no love for the Inner Ward out here. People work themselves to the bone and it's never enough, while up there they understand nothing of what it costs.",
+          "_from": "Keld's persona"
+        }
+      ]
+    }
+  ]
+}
