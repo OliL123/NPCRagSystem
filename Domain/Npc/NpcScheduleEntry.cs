@@ -27,7 +27,7 @@ public class NpcScheduleEntry
     [JsonPropertyName("activity")]
     public string Activity { get; set; } = string.Empty;
 
-    // 0 = Monday, 6 = Sunday. Returns true if "all" or if the day int is in the array.
+    // 0 = Sunday, 1 = Monday … 6 = Saturday (WorldContext.DayOfWeekIndex). Returns true if "all" or if the day int is in the array.
     public bool AppliesToDay(int dayOfWeek)
     {
         if (Days.ValueKind == JsonValueKind.String)

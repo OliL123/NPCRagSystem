@@ -30,19 +30,22 @@ public record WorldContext(
     }
 
     // Canonical day-of-week index used everywhere (schedules + narration):
-    // day 1 = Monday, 0=Monday … 6=Sunday. This must match NpcScheduleEntry's
-    // "days" convention — schedules are authored as 0=Monday.
-    public static int DayOfWeekIndex(int gameDay) => (((gameDay - 1) % 7) + 7) % 7;
+    // 0 = Sunday, 1 = Monday … 5 = Friday, 6 = Saturday. Game day 1 is a Monday.
+    // This is the convention the schedules are actually authored in (Rulvra's day-0 visit home is
+    // "Sundays", the Varennes' day-6 market is "Saturdays", Dagovir's days 5–6 are "Friday and
+    // weekend evenings"). The code used to read 0 as Monday, so every day-specific routine ran a
+    // day late.
+    public static int DayOfWeekIndex(int gameDay) => ((gameDay % 7) + 7) % 7;
 
     public static string DayNameFromDay(int gameDay) => DayOfWeekIndex(gameDay) switch
     {
-        0 => "Monday",
-        1 => "Tuesday",
-        2 => "Wednesday",
-        3 => "Thursday",
-        4 => "Friday",
-        5 => "Saturday",
-        6 => "Sunday",
+        0 => "Sunday",
+        1 => "Monday",
+        2 => "Tuesday",
+        3 => "Wednesday",
+        4 => "Thursday",
+        5 => "Friday",
+        6 => "Saturday",
         _ => "unknown"
     };
 

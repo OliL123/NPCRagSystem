@@ -15,6 +15,9 @@ PromptTests.All();
 Console.WriteLine("\nLore scope");
 LoreScopeTests.All();
 
+Console.WriteLine("\nCalendar");
+CalendarTests.All();
+
 Console.WriteLine("\nKnowledge validator");
 ValidatorTests.All();
 

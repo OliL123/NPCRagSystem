@@ -37,7 +37,7 @@ public class LocationRegistry : ILocationRegistry
 
     public IReadOnlyList<NpcState> GetNpcsAt(string locationId, int currentHour, int currentDay)
     {
-        var dayOfWeek = WorldContext.DayOfWeekIndex(currentDay); // 0=Monday, matches schedule "days"
+        var dayOfWeek = WorldContext.DayOfWeekIndex(currentDay); // 0=Sunday, matches schedule "days"
         return _npcRegistry.GetAllNpcs()
             .Where(npc => IsNpcAt(npc, locationId, currentHour, dayOfWeek))
             .ToList();
