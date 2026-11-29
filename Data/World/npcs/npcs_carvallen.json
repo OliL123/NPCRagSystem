@@ -55,7 +55,7 @@
       "world_memories": [
         {
           "id": "8348d4be",
-          "content": "I watched this traveller {when} drink with Sael, the cloth merchant who's been staying here a few days. They were loud and cheerful, the pair of them. This one seemed to be running from something but I didn't pry.",
+          "content": "{When} the city fellow was in here drinking with Sael, the cloth merchant who's been stopping with us. Loud and cheerful, the pair of them, and he stood a round for Bren's crew before the night was out.",
           "fidelity": 1,
           "initial_fidelity": 1,
           "decay_weight": 0,
@@ -91,7 +91,7 @@
         },
         {
           "id": "db4c49bf",
-          "content": "Later on, the traveller opened up to Sael, Bren and me. He's a trader with money owed and talk of being followed. Then they and Sael swore some oath of brotherhood… To be young and dumb, how I miss it.",
+          "content": "He's been about town a good few weeks now. Works for some outfit back in the city, the law or near enough it, he's never said which. Fixed the bad hinge on the cellar door for me and wouldn't take a coin for it.",
           "fidelity": 0.6,
           "initial_fidelity": 0.6,
           "decay_weight": 0.5,
@@ -244,7 +244,7 @@
       "world_memories": [
         {
           "id": "5801e3a3",
-          "content": "This traveller made quite a mess {when}. I saw them the next morning face-down in the trough, which was hilarious. I made them a bowl of something hot for when they come to their senses.",
+          "content": "He made quite a mess of himself {when}. I found him the next morning face-down in the horse trough, which was a sight. I've put a bowl of something hot by for when he comes round.",
           "fidelity": 1,
           "initial_fidelity": 1,
           "decay_weight": 0,
@@ -268,7 +268,7 @@
         },
         {
           "id": "67192310",
-          "content": "For all the noise of {when}, the traveller was cagey when it came to themselves. Plenty of stories, a trader by the look of the pack… Running toward something or away from it, I could not say which.",
+          "content": "He's a city man, works for some kind of force down there, though he keeps quiet on what exactly. Good company over a drink, and he's always first to offer a hand, mending a fence or bringing the flour sacks in off the cart.",
           "fidelity": 0.9,
           "initial_fidelity": 0.9,
           "decay_weight": 0,
@@ -280,7 +280,7 @@
         },
         {
           "id": "4d285d21",
-          "content": "One thing stuck with me. Late, when they thought no one was minding, I heard the traveller say the words debt hunters, low, like it weighed something. Probably just the drink loosening them. Probably.",
+          "content": "Once or twice I've seen him flinch when somebody new says his name, like he's waiting for something to land. Then he laughs it off and asks for another.",
           "fidelity": 0.55,
           "initial_fidelity": 0.55,
           "decay_weight": 0.5,
@@ -425,7 +425,7 @@
       "world_memories": [
         {
           "id": "5bbcf752",
-          "content": "{When} got away from all of us at the Sleeping Hound. Sael and some traveller started in on the drink, and before long we were gambling on card games, sharing life stories and laughing the night away. Good time. My head is making me pay for it today.",
+          "content": "{When} got away from all of us at the Sleeping Hound. Sael and the city fellow started in on the drink, and before long we were gambling on card games and laughing the night away. Good time. My head is making me pay for it today.",
           "fidelity": 0.85,
           "initial_fidelity": 0.85,
           "decay_weight": 0.5,
@@ -437,7 +437,7 @@
         },
         {
           "id": "3e1480cb",
-          "content": "The traveller could handle themselves when the night got rowdy, and they talked like someone who has spent real time on the road. A trader, no guessing about it once the drink was in them. Easy enough company, but they didn't share much whenever it turned to where they came from.",
+          "content": "The city fellow's been useful round town. He gave us two days on the crew when Dav turned his ankle, and never once complained, though you could tell he'd not swung an axe much. Works for some force or other back in Antitheis, he says. Doesn't say much more than that.",
           "fidelity": 0.85,
           "initial_fidelity": 0.85,
           "decay_weight": 0.5,
@@ -449,7 +449,7 @@
         },
         {
           "id": "2ea86d4c",
-          "content": "The traveller and Sael swore to be blood brothers — clasped hands and everything, half the bar for witness. Daft and good in equal measure. The traveller said something too about a debt, and about being chased by hunters.",
+          "content": "A sawyer off the southern crew said his name across the table once, like he'd heard it somewhere before, and the city fellow went quiet for a good while after. I didn't ask. Not my business.",
           "fidelity": 0.7,
           "initial_fidelity": 0.7,
           "decay_weight": 0.5,
@@ -661,7 +661,7 @@
         },
         {
           "id": "584478e6",
-          "content": "I met a traveller {when}. They wandered in around evening, same as me. We ended up at the bar together and got to talking, and before long we bonded as two merchants working the trade road. One drink turned into a dozen. We pulled Bren and half the locals into it and ended up having a great time. Best night I have had in an age.",
+          "content": "{When} I ended up at the bar next to the city fellow who's been doing odd jobs round town. One drink turned into a dozen, we pulled Bren and half the locals in, and it was the best night I've had in an age.",
           "fidelity": 0.9,
           "initial_fidelity": 0.9,
           "decay_weight": 0.5,
@@ -673,7 +673,7 @@
         },
         {
           "id": "a9f1ebdb",
-          "content": "When the drink was deepest {when}, the traveller let slip that they had a debt hanging over them, and hunters of some kind on their trail. I did not press. I saw someone who was like me, running from a past they didn't care to think about. Somewhere in the thick of it we swore to be blood brothers, the two of us, hands clasped under lantern light. Drunk as lords, but I meant it, and I believe they did too.",
+          "content": "He works for some kind of force down in Antitheis, the watch or something like it, though he goes vague when you ask. I don't push. I left a few things behind myself when I went off on my own.",
           "fidelity": 0.85,
           "initial_fidelity": 0.85,
           "decay_weight": 0.5,
