@@ -184,7 +184,7 @@ public class RagPipeline
 			? (Action<string>)(s => { Console.ForegroundColor = ConsoleColor.DarkGray; Console.WriteLine(s); Console.ResetColor(); })
 			: null;
 		// Knowledge gate: what this NPC may know and say this turn, decided in code.
-		var gate = await RunGateAsync(npc, plainEmbedding, memLog);
+		var gate = await RunGateAsync(npc, plainEmbedding, memLog, RecentText(npc.Id, userQuery));
 
 		// Decided by code from the NPC's state and what was asked; stated in the prompt and
 		// enforced as a hard cut while streaming.
@@ -763,6 +763,11 @@ public class RagPipeline
 		return msgs;
 	}
 
+	// The player's line plus the last two turns, for spotting people being talked about.
+	private string RecentText(string npcId, string userQuery) =>
+		userQuery + " " + string.Join(" ", _conversationTracker.GetConversationHistory(npcId).TakeLast(2)
+			.Select(t => t.PlayerMessage + " " + t.NpcResponse));
+
 	// ── Knowledge gate ───────────────────────────────────────────────────────
 	// Embeddings of shared knowledge items (district cards, the case), keyed by item id. Computed on
 	// first use and kept for the session; NPCs' own memories are "always" and need none.
@@ -770,8 +775,12 @@ public class RagPipeline
 
 	// Runs the gate for this NPC and turn. queryEmbedding = what the player just said; null when
 	// there's no line to be relevant to (openers, silence), so only always-on items are candidates.
-	private async Task<GateResult> RunGateAsync(NpcState npc, float[]? queryEmbedding, Action<string>? log = null)
+	private async Task<GateResult> RunGateAsync(NpcState npc, float[]? queryEmbedding, Action<string>? log = null,
+		string recentText = "")
 	{
+		// People in play: family always, others when talked about. Their notes join the gate.
+		var people = PeopleInLife.InPlay(npc, id => _npcRegistry.GetNpc(id), recentText);
+
 		var flags = new HashSet<string>(_playerState?.Flags ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
 		var t = _systemConfig.Tuning;
 		var ctx = new GateContext(npc, flags, npc.PlayerRelationship.TrustPlayer, PersonaBuilder.LooseLips(npc, t),
@@ -789,7 +798,9 @@ public class RagPipeline
 				: null;
 
 		var result = KnowledgeGate.Run(ctx, inScope, Relevance,
-			_systemConfig.KnowledgeRetrievedCap, _systemConfig.KnowledgeMinRelevance, _systemConfig.KnowledgeRevealMin);
+			_systemConfig.KnowledgeRetrievedCap, _systemConfig.KnowledgeMinRelevance, _systemConfig.KnowledgeRevealMin,
+			PeopleInLife.Notes(people));
+		result.People = PeopleInLife.Render(people);
 
 		if (log != null)
 			foreach (var (item, outcome, reason) in result.Trace.Where(t => t.Outcome != GateOutcome.Known))

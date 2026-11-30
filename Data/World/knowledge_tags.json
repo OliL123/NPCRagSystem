@@ -76,6 +76,16 @@
     "trade:tanner":       { "description": "the tanyards" },
     "trade:watch":        { "description": "the City Watch" },
 
+    "faction:house_corruthis": { "description": "serves or belongs to House Corruthis" },
+    "faction:house_bituris":   { "description": "serves or belongs to House Bituris" },
+    "faction:house_catubrix":  { "description": "serves or belongs to House Catubrix" },
+    "faction:house_ambarris":  { "description": "serves or belongs to House Ambarris" },
+    "faction:excision":        { "description": "works for the Excision, Bituris's enforcers of the Gospel" },
+    "faction:city_watch":      { "description": "the City Watch" },
+    "faction:collegium":       { "description": "of the Collegium" },
+    "faction:undermarket":     { "description": "operates under Loba's leave in the Undermarket" },
+    "faction:dreamers":        { "description": "the Dreamers, who meet late at the Worn Lintel and talk of subverting the Houses" },
+
     "field:medicine":    { "description": "medicine and healing. Held with a level 1-3 (field:medicine:2); items ask for a minimum (field:medicine>=2). 1 everyday, 2 trained, 3 expert" },
     "field:biology":     { "description": "living things: animals, plants, how they live" },
     "field:law":         { "description": "law, writs and the Excision's procedures" },

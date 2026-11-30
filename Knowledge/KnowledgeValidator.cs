@@ -98,6 +98,39 @@ public static class KnowledgeValidator
 				errors.Add($"districts.json ({d.Id}): speech '{d.Speech}' isn't in accents.json.");
 		}
 
+		// Relationships (spec section 12c)
+		var byId = npcs.ToDictionary(n => n.Id, StringComparer.OrdinalIgnoreCase);
+		var oneWay = 0;
+		foreach (var npc in npcs)
+			foreach (var r in npc.Relationships)
+			{
+				if (!byId.TryGetValue(r.NpcId, out var other))
+				{
+					errors.Add($"{npc.Name} ({npc.Id}): relationship with unknown NPC '{r.NpcId}'.");
+					continue;
+				}
+				foreach (var t in (r.Types ?? new()).Where(t => !RelationshipTypes.IsKnown(t)))
+					errors.Add($"{npc.Name} → {other.Name}: unknown relationship type '{t}'.");
+				if (r.Warmth is < -1f or > 1f)
+					errors.Add($"{npc.Name} → {other.Name}: warmth {r.Warmth} is outside -1 to 1.");
+
+				var back = other.Relationships.FirstOrDefault(x => x.NpcId.Equals(npc.Id, StringComparison.OrdinalIgnoreCase));
+				if (back == null) { oneWay++; continue; }
+
+				// Family and household pairs must agree both ways, once both sides have types.
+				foreach (var t in r.Types ?? new())
+				{
+					var reverse = RelationshipTypes.ReverseOf(t);
+					if (reverse.Length == 0 || back.Types is not { Count: > 0 }) continue;
+					if (!back.Types.Any(bt => RelationshipTypes.KindOf(bt) == reverse))
+						errors.Add($"{npc.Name} lists {other.Name} as '{t}', but {other.Name}'s record has no matching {reverse} link back.");
+				}
+				if (r.Types is { Count: > 0 } && back.Types is not { Count: > 0 })
+					warnings.Add($"{npc.Name} → {other.Name} has types, but {other.Name} → {npc.Name} doesn't yet.");
+			}
+		if (oneWay > 0)
+			warnings.Add($"{oneWay} relationship link(s) are one-way (A lists B, B doesn't list A).");
+
 		// Subjects nobody has any level in
 		foreach (var field in tags.All.Where(t => t.StartsWith("field:", StringComparison.OrdinalIgnoreCase)))
 			if (!npcs.Any(n => TagMatcher.LevelIn(field, n.KnowledgeTags) > 0))

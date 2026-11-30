@@ -11,6 +11,12 @@ public class NpcState
 	[JsonPropertyName("name")]
 	public string Name { get; set; } = string.Empty;
 
+	// Authored age. Was in the data all along but never loaded; now used for family in the
+	// people block (and later for age bands / lived-through-it, spec section 12b).
+	[JsonPropertyName("age")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public int? Age { get; set; }
+
 	[JsonPropertyName("persona_base")]
 	public string PersonaBase { get; set; } = string.Empty;
 

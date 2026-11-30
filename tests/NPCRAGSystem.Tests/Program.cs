@@ -12,6 +12,9 @@ GateTests.All();
 Console.WriteLine("\nSubject levels and half-knowledge");
 LevelTests.All();
 
+Console.WriteLine("\nPeople in your life");
+PeopleTests.All();
+
 Console.WriteLine("\nPrompt contents");
 PromptTests.All();
 

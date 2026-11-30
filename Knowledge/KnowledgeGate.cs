@@ -29,6 +29,9 @@ public sealed class GateResult
 	public List<NpcMemory> Guarded { get; } = new();
 	public List<NpcMemory> Doubted { get; } = new();
 	public List<NpcMemory> Hazy { get; } = new();
+
+	// The rendered [PEOPLE IN YOUR LIFE] lines for this turn (PeopleInLife).
+	public string People { get; set; } = "";
 	public List<NpcMemory> Reveals { get; } = new();
 
 	// Whether the NPC's tongue was loose this turn (affects how held-back items are framed).
@@ -121,7 +124,8 @@ public static class KnowledgeGate
 		Func<NpcMemory, float?> relevance,
 		int retrievedCap = 4,
 		float minRelevance = float.MinValue,
-		float revealMin = float.MaxValue)
+		float revealMin = float.MaxValue,
+		IEnumerable<NpcMemory>? ownExtras = null)
 	{
 		var result = new GateResult { LooseLips = ctx.LooseLips };
 		var npc = ctx.Npc;
@@ -129,7 +133,8 @@ public static class KnowledgeGate
 		// 1. Scope. Own memories default to "always"; shared items default to "retrieved".
 		var always = new List<NpcMemory>();
 		var retrievable = new List<NpcMemory>();
-		foreach (var m in npc.WorldMemories)
+		// Own memories, plus relationship notes for the people in play: both fully the NPC's own.
+		foreach (var m in npc.WorldMemories.Concat(ownExtras ?? Enumerable.Empty<NpcMemory>()))
 			((m.Delivery ?? Delivery.Always) == Delivery.Always ? always : retrievable).Add(m);
 		var hazy = new HashSet<NpcMemory>();
 		foreach (var m in shared)

@@ -136,7 +136,10 @@ public static class PersonaBuilder
 		// ── Authored knowledge, through the knowledge gate ──
 		// What the NPC knows about their world and life arrives already decided by KnowledgeGate:
 		// known, held back, or doubted. Anything the gate hid isn't here, so the model can't leak it.
-		AppendKnowledge(persona, knowledge ?? DefaultGate(npc), world, standing);
+		var gate = knowledge ?? DefaultGate(npc);
+		if (!string.IsNullOrWhiteSpace(gate.People))
+			persona.Append("\n\n[PEOPLE IN YOUR LIFE]\n").Append(gate.People.TrimEnd());
+		AppendKnowledge(persona, gate, world, standing);
 
 		// Mid-fidelity memories (0.3–0.5) used to be included by a random roll each turn, so a fact
 		// could be known on one line and gone the next. Now they're always included (relevance
