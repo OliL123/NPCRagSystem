@@ -158,21 +158,31 @@ gap. Instead, an item can carry a `cover`:
 - No cover → hidden as today. Covers are authored for items a persona alludes to, and for case
   secrets where the deflection matters.
 
-## 7. The player's board
+## 7. The player's people board
 
-The graph can also be shown to the player, a detective's board, but **never the truth graph**. The
-player's board is a separate graph built only from what they've learned:
+A who's-who for the player: the people they've met and how those people are connected, filling in
+as the game reveals it, so they can keep track of the cast. It's drawn from the truth graph, but a
+person or tie only shows once the player has learned it, so it never spoils anything.
 
-- every edge on it has a **source** (who told them, or what they found) and a **certainty**;
-- an NPC's lie or the cover-up story puts a **false edge** on the board, exactly as the player was
-  told it. Finding the contradiction is the game;
-- two sources disagreeing shows the edge as **contested**;
-- nothing the player hasn't discovered appears, so it can't spoil the case.
+**When a person appears:** once the player has met them (the name reveal already records this).
 
-Data: a discovery (`reveals_flag`, journal entry) can add an edge, `{subject, relation, object,
-source}`. In the console this is a `board` command listing what you know about each person; a
-drawn graph belongs to the Unity front end later. It builds on the case files and clue graph, so
-it comes after them.
+**When a tie appears:**
+
+- **Public ties between people the player has met: automatically.** Keld and Leni are father and
+  daughter, which anyone on the street could tell you.
+- **Guarded and secret ties: only when learned.** Either the NPC tells the player (the tie was in
+  the prompt, cleared the gate, and the reply names the person), or a discovery reveals it (an
+  authored `reveals_flag`, say finding Krad's letters to Kira).
+- **Someone mentioned but not met** can appear greyed out by name once an NPC names them in a reply
+  ("Keld's wife, Rulvra, works at House Corruthis").
+
+**What it shows:** each person with their known ties in plain words ("Kira Carantis: tailor,
+Tailor's Bridge. Wife of Krad."), and a line under each tie saying how the player knows it, if
+learned in conversation ("Kira told you").
+
+Data: the player state keeps the ids of revealed people and ties; the board is rendered from the
+graph filtered by those. In the console this is a `people` command; a drawn graph belongs to the
+Unity front end later. It needs only steps 1–2 of the build order, so it can come right after them.
 
 ## 8. Validator additions
 
@@ -191,7 +201,7 @@ it comes after them.
 3. Cover lines in the gate and prompt (section 6). Tests.
 4. Re-run the pilot battery on Keld, Kira and Sicart with the graph filled in for them; compare.
 5. Rollout to the 63, filling graph fields as each record is restructured.
-6. Later, with the case files: the player's board.
+6. The player's people board (section 7), any time after step 2.
 
 ## 10. Open questions
 
