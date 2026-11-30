@@ -203,10 +203,21 @@ Unity front end later. It needs only steps 1–2 of the build order, so it can c
 5. Rollout to the 63, filling graph fields as each record is restructured.
 6. The player's people board (section 7), any time after step 2.
 
-## 10. Open questions
+## 10. Decisions and open questions
 
-1. **Lovers in the people block:** always listed (with "keep this hidden"), or only when named?
-   Proposed: always, since they're as present in someone's mind as family.
-2. **Cover lines:** you write them, or I draft them from each persona for you to edit?
-3. **Krad and Kira live apart** (`krad_rooms` vs `tailors_bridge`). Deliberate (he keeps her
-   existence quiet), or should they share a home?
+**Decided (2026-11-30):**
+
+- **Cover lines: you write them.** Code only carries them; nothing drafts them.
+- **Krad and Kira live together.** One shared home; Krad travels for his work and is often away,
+  so he's seldom found there. Data change at build time: shared `home`, Krad's schedule gains
+  away stretches. (The away-from-the-city state belongs to the travel/itinerary work.)
+
+**Open:**
+
+1. **Which ties are always in the prompt.** Proposed: decided by disclosure, not by type. Public
+   close ties (family, household, an open courtship) always; any secret tie (an affair, Kira's
+   marriage) only when the person is named or asked about by role, and when trust hides it, its
+   cover line goes in instead. See the discussion of 2026-11-30.
+2. **Where the shared Carantis home is**, and what the bridge believes Krad is to Kira, given he
+   uses another name in public.
+3. **Krad's age:** he's 28, but his persona says he has "spent decades travelling across the world".
