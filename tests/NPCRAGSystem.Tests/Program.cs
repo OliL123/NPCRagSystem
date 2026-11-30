@@ -27,6 +27,9 @@ LoreScopeTests.All();
 Console.WriteLine("\nCalendar");
 CalendarTests.All();
 
+Console.WriteLine("\nSettings");
+ConfigTests.All();
+
 Console.WriteLine("\nKnowledge validator");
 ValidatorTests.All();
 

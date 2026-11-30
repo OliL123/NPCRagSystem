@@ -12,7 +12,13 @@ using NPCRAGSystem.Game;
 using NPCRAGSystem.Interfaces.Core;
 
 // ── Config ────────────────────────────────────────────────────────────────────
-const string OLLAMA_URL = "http://localhost:11434";
+// Where Ollama runs. Default: this machine. A tester can point the game at a host PC instead
+// (e.g. over Tailscale): the "--ollama <url>" launch arg, else NPCRAG_OLLAMA_URL, else
+// "ollama_url" in Data/settings.json.
+var OLLAMA_URL = NPCRAGSystem.Configuration.ModelEndpoint.Resolve(args,
+    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "settings.json"));
+if (OLLAMA_URL != NPCRAGSystem.Configuration.ModelEndpoint.Default)
+    Console.WriteLine($"Model server: {OLLAMA_URL}");
 const string EMBEDDING_MODEL = "nomic-embed-text";
 const string CHAT_MODEL = "llama3.1:8b";
 

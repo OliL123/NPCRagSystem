@@ -1,0 +1,4 @@
+{
+  "_comment": "Player settings. ollama_url: where the model runs. Leave it as localhost to use Ollama on this computer. To play against a host PC (e.g. over Tailscale), put its address here, such as \"http://100.64.0.5:11434\" (the port can be left off). The --ollama launch argument or the NPCRAG_OLLAMA_URL environment variable override this.",
+  "ollama_url": "http://localhost:11434"
+}
