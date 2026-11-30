@@ -1,4 +1,4 @@
-﻿using NPCRAGSystem.Interfaces.Core;
+using NPCRAGSystem.Interfaces.Core;
 using NPCRAGSystem.Interfaces.Retrieval;
 using NPCRAGSystem.Interfaces.Classification;
 using NPCRAGSystem.RAG.Retrieval;
@@ -55,6 +55,9 @@ public class RagPipelineConfig
 	// Relation words and example questions for deciding who comes into the prompt (people_topics.json).
 	public NPCRAGSystem.Knowledge.PeopleTopics PeopleTopics { get; init; } =
 		NPCRAGSystem.Knowledge.PeopleTopics.Empty;
+
+	// Where the player sees the game: the console by default.
+	public NPCRAGSystem.Game.IO.IGameView View { get; init; } = NPCRAGSystem.Game.IO.ConsoleGameView.Instance;
 	// Lore file names on disk, so the validator can flag manifest entries for missing files.
 	public IReadOnlyCollection<string> LoreFiles { get; init; } = Array.Empty<string>();
 }

@@ -14,6 +14,7 @@ using NPCRAGSystem.RAG.Retrieval;
 using NPCRAGSystem.Services;
 using System.Text;
 using NPCRAGSystem.Utils;
+using NPCRAGSystem.Game.IO;
 
 namespace NPCRAGSystem.RAG.Pipeline;
 
@@ -112,9 +113,13 @@ public class RagPipeline
 		_loreManifest = config.LoreManifest;
 		_loreFiles = config.LoreFiles;
 		_peopleTopics = config.PeopleTopics;
+		_view = config.View;
 	}
 
 	private readonly NPCRAGSystem.Knowledge.PeopleTopics _peopleTopics;
+
+	// Everything the player sees goes through here (the console, or a Unity front end).
+	private readonly IGameView _view;
 
 	// The base world context carries only time/weather; enrich it with the current location so the
 	// NPC actually knows WHERE it is. Used everywhere a persona/prompt is built.
@@ -184,7 +189,7 @@ public class RagPipeline
 		var contextBlock = BuildContextBlock(retrievedChunks);
 		var memoryEmbeddings = await EnsureMemoryEmbeddingsAsync(npc);
 		var memLog = _systemConfig.LogMemory
-			? (Action<string>)(s => { Console.ForegroundColor = ConsoleColor.DarkGray; Console.WriteLine(s); Console.ResetColor(); })
+			? (Action<string>)(s => _view.Line(Style.Dim, s))
 			: null;
 		// Knowledge gate: what this NPC may know and say this turn, decided in code.
 		var gate = await RunGateAsync(npc, plainEmbedding, memLog, RecentText(npc.Id, userQuery), userQuery, mainTurn: true);
@@ -222,7 +227,7 @@ public class RagPipeline
 			response = SentenceLimiter.Trim(StripEndMarker(validated, out var endedByToken), maxSentences);
 			_lastReplyEnded = endedByToken;
 			await TypeOutAsync(response);
-			Console.WriteLine();
+			_view.Line();
 		}
 		else
 		{
@@ -258,9 +263,7 @@ public class RagPipeline
 				if (await _playerState.RecordDiscoveryAsync(clue.RevealsFlag!, clue.Content, npc.Name, _gameState.CurrentDay,
 						_systemConfig.PersistsGameState))
 				{
-					Console.ForegroundColor = ConsoleColor.Green;
-					Console.WriteLine($"  [Noted in your journal: {clue.Content}]");
-					Console.ResetColor();
+					_view.Line(Style.Discovery, $"  [Noted in your journal: {clue.Content}]");
 				}
 
 		// ── Post-turn memory work (background) ─────────────────────────────────
@@ -341,7 +344,7 @@ public class RagPipeline
 		var response = await GenerateResponseAsync(
 			systemPrompt, "[silence]", numKeep, withPacing: true, BuildTurnMessages(npc),
 			maxSentences: Math.Min(2, PersonaBuilder.MaxSentences(npc, BuildWorld(), tuning: _systemConfig.Tuning)));
-		Console.WriteLine();
+		_view.Line();
 
 		// Low-fidelity memory — the NPC noticed the player went quiet
 		_npcMemoryManager.AddMemory(npcId, new NpcMemory
@@ -395,9 +398,10 @@ public class RagPipeline
 
 		// Same prompt for everyone: [A] is the primary model, then [B], [C], … one per
 		// comparison model, each generated once.
-		var primaryRaw = await StreamLabelledAsync("A", primaryLabel, _llm, systemPrompt, userQuery, numKeep, history, ConsoleColor.Cyan);
+		var primaryRaw = await StreamLabelledAsync("A", primaryLabel, _llm, systemPrompt, userQuery, numKeep, history, Style.Note);
 
-		var palette = new[] { ConsoleColor.Yellow, ConsoleColor.Green, ConsoleColor.Magenta, ConsoleColor.Blue, ConsoleColor.Red };
+		// Dev-only: one distinct style per compared model.
+		var palette = new[] { Style.Warn, Style.Discovery, Style.Speaker, Style.Door, Style.Error };
 		for (int i = 0; i < others.Count; i++)
 		{
 			var letter = ((char)('B' + i)).ToString();
@@ -410,21 +414,19 @@ public class RagPipeline
 			_conversationTracker.AddConversationTurn(npcId, userQuery, primaryClean);
 	}
 
-	private static async Task<string> StreamLabelledAsync(
+	private async Task<string> StreamLabelledAsync(
 		string letter, string label, ILlmService llm,
 		string systemPrompt, string userQuery, int numKeep,
-		IReadOnlyList<ChatMessage>? history, ConsoleColor colour)
+		IReadOnlyList<ChatMessage>? history, Style style)
 	{
-		Console.ForegroundColor = colour;
-		Console.WriteLine($"\n[{letter}] {label}");
-		Console.ResetColor();
+		_view.Line(style, $"\n[{letter}] {label}");
 		var sb = new StringBuilder();
 		await foreach (var token in llm.GenerateStreamAsync(systemPrompt, userQuery, numKeep, history))
 		{
-			Console.Write(token);
+			_view.Write(token);
 			sb.Append(token);
 		}
-		Console.WriteLine();
+		_view.Line();
 		return sb.ToString();
 	}
 
@@ -475,7 +477,7 @@ public class RagPipeline
 		var response = await GenerateResponseAsync(
 			systemPrompt, playerTurn, systemPrompt.Length / 4, withPacing: true, BuildTurnMessages(npc),
 			maxSentences: 2);
-		Console.WriteLine();
+		_view.Line();
 
 		_conversationTracker.AddConversationTurn(npcId, playerTurn, response);
 
@@ -522,7 +524,7 @@ public class RagPipeline
 	{
 		var complexity = await _complexityClassifier.ClassifyAsync(userQuery, queryEmbedding);
 		if (_systemConfig.LogComplexity)
-			Console.WriteLine($"[complexity: {complexity}]");
+			_view.Line(Style.Debug, $"[complexity: {complexity}]");
 		return complexity;
 	}
 
@@ -530,7 +532,7 @@ public class RagPipeline
 	{
 		var topics = _topicClassifier.Classify(userQuery);
 		if (_systemConfig.LogTopics)
-			Console.WriteLine($"[topics: {string.Join(", ", topics)}]");
+			_view.Line(Style.Debug, $"[topics: {string.Join(", ", topics)}]");
 		return topics;
 	}
 
@@ -584,7 +586,7 @@ public class RagPipeline
 		}
 
 		if (_systemConfig.LogRelevance && vectorResults.Count > 0)
-			Console.WriteLine(
+			_view.Line(
 				$"[relevance: floor={floor:0.000} (mean={_vectorLoreData.LastScoreMean:0.000} " +
 				$"+{_systemConfig.RelevanceSigma:0.0}σ×{_vectorLoreData.LastScoreStdDev:0.000}) " +
 				$"top={vectorResults[0].Score:0.000} low={vectorResults[^1].Score:0.000} " +
@@ -787,7 +789,7 @@ public class RagPipeline
 	private readonly Dictionary<string, HashSet<string>> _kindsShownLastTurn = new(StringComparer.OrdinalIgnoreCase);
 	// Dev builds show who came into the prompt and why, and any relation the reply invented.
 	private Action<string>? DevLog => _systemConfig.DevMode
-		? s => { Console.ForegroundColor = ConsoleColor.DarkGray; Console.WriteLine(s); Console.ResetColor(); }
+		? s => _view.Line(Style.Dim, s)
 		: null;
 	private List<float[]>? _familyExampleEmbeddings;
 	private List<float[]>? _otherExampleEmbeddings;
@@ -908,7 +910,7 @@ public class RagPipeline
 		int bucket = (((_gameState.CurrentDay - 1) * 24 + _gameState.CurrentHour) * 60 + _gameState.CurrentMinute) / 30;
 		if (bucket == _lastShownTimeBucket) return;
 		_lastShownTimeBucket = bucket;
-		Console.WriteLine($"[day {_gameState.CurrentDay} {_gameState.CurrentHour:D2}:{_gameState.CurrentMinute:D2} — {WorldContext.WeatherFromDay(_gameState.CurrentDay)}]");
+		_view.Line(Style.Time, $"[day {_gameState.CurrentDay} {_gameState.CurrentHour:D2}:{_gameState.CurrentMinute:D2} — {WorldContext.WeatherFromDay(_gameState.CurrentDay)}]");
 	}
 
 	// Set after each generation: did the NPC end the conversation (via the <END> control token,
@@ -980,20 +982,10 @@ public class RagPipeline
 	// Write text to the console, dimming any *asterisk* action spans so physical beats read
 	// as distinct from speech. Used by the non-streaming path; the streaming path keeps the
 	// same state across chunks via its local Emit.
-	private static void WriteActionColored(string text, bool enabled)
+	private void WriteActionColored(string text, bool enabled)
 	{
-		if (!enabled) { Console.Write(text); return; }
-		bool inAction = false;
-		foreach (char ch in text)
-		{
-			if (ch == '*')
-			{
-				if (!inAction) { Console.ForegroundColor = ConsoleColor.DarkGray; Console.Write('*'); inAction = true; }
-				else { Console.Write('*'); Console.ResetColor(); inAction = false; }
-			}
-			else Console.Write(ch);
-		}
-		if (inAction) Console.ResetColor();
+		_view.Speech(text, enabled);
+		_view.SpeechEnd();
 	}
 
 	// The portion of accumulated streaming text safe to show now: closed stage-direction spans
@@ -1127,7 +1119,7 @@ public class RagPipeline
 			cleanedNS = SentenceLimiter.Trim(cleanedNS, maxSentences);
 			_lastReplyEnded = endedNS;
 			WriteActionColored(cleanedNS, _systemConfig.UseStageDirections);
-			Console.WriteLine();
+			_view.Line();
 			return cleanedNS;
 		}
 
@@ -1135,28 +1127,14 @@ public class RagPipeline
 		int printed = 0;   // chars of the cleaned/renderable output already shown
 		bool ended = false;
 		bool capped = false;   // stopped at the sentence limit
-		bool inAction = false;  // tracks *…* spans across stream chunks so they render dim
-
-		// Print a chunk, dimming text inside *asterisk* action spans when stage directions are on.
-		void Emit(string chunk)
-		{
-			if (!_systemConfig.UseStageDirections) { Console.Write(chunk); return; }
-			foreach (char ch in chunk)
-			{
-				if (ch == '*')
-				{
-					if (!inAction) { Console.ForegroundColor = ConsoleColor.DarkGray; Console.Write('*'); inAction = true; }
-					else { Console.Write('*'); Console.ResetColor(); inAction = false; }
-				}
-				else Console.Write(ch);
-			}
-		}
+		// Print a chunk; the view styles *asterisk* action spans (across chunks) when stage directions are on.
+		void Emit(string chunk) => _view.Speech(chunk, _systemConfig.UseStageDirections);
 
 		// Animated "thinking" dots while we wait for the first token — the gap before
 		// generation starts (model load / prompt eval) can be long, so this reassures
 		// the player the NPC is working. Cleared the moment real output arrives.
 		using var thinkingCts = new CancellationTokenSource();
-		var thinking = ShowThinkingAsync(thinkingCts.Token);
+		var thinking = _view.ThinkingAsync(thinkingCts.Token);
 		var firstToken = true;
 
 		await foreach (var token in _llm.GenerateStreamAsync(systemPrompt, userQuery, numKeep, history))
@@ -1226,8 +1204,8 @@ public class RagPipeline
 			if (disp.Length > printed) Emit(disp[printed..]);
 		}
 
-		if (inAction) Console.ResetColor();
-		Console.WriteLine();
+		_view.SpeechEnd();
+		_view.Line();
 
 		_lastReplyEnded = ended;
 		var full = fullResponse.ToString();
@@ -1237,48 +1215,6 @@ public class RagPipeline
 		// what the player saw — a long reply in history is what teaches the next one to run long.
 		var cleaned = StripStageDirections(StripWrappingQuotes(body), _systemConfig.UseStageDirections);
 		return SentenceLimiter.Trim(cleaned, maxSentences);
-	}
-
-	// Cycling "." → ".." → "..." after the NPC prefix until the first token lands.
-	// On cancel (first token, or no output), the finally erases whatever dots remain so
-	// the cursor sits cleanly after "Name: " ready for the real response.
-	private static async Task ShowThinkingAsync(CancellationToken ct)
-	{
-		var shown = 0;
-
-		void Erase()
-		{
-			if (shown <= 0) return;
-			Console.Write(new string('\b', shown));
-			Console.Write(new string(' ', shown));
-			Console.Write(new string('\b', shown));
-			shown = 0;
-		}
-
-		// Hide the blinking caret while the dots animate (guarded — throws if redirected)
-		try { Console.CursorVisible = false; } catch { /* not a console */ }
-
-		try
-		{
-			var n = 0;
-			while (true)
-			{
-				Erase();
-				n = n % 3 + 1;
-				Console.ForegroundColor = ConsoleColor.DarkGray;
-				Console.Write(new string('.', n));
-				Console.ResetColor();
-				shown = n;
-				await Task.Delay(400, ct);
-			}
-		}
-		catch (TaskCanceledException) { }
-		finally
-		{
-			Erase();
-			Console.ResetColor();
-			try { Console.CursorVisible = true; } catch { /* not a console */ }
-		}
 	}
 
 	// Punctuation-aware delays simulate natural speech rhythm during streaming.
@@ -1308,11 +1244,9 @@ public class RagPipeline
 		return delay;
 	}
 
-	private static void PrintNpcPrefix(string displayName)
+	private void PrintNpcPrefix(string displayName)
 	{
-		Console.ForegroundColor = ConsoleColor.DarkYellow;
-		Console.Write($"\n{displayName}: ");
-		Console.ResetColor();
+		_view.Write(Style.Speaker, $"\n{displayName}: ");
 	}
 
 	// Print any working memory flavour text that hasn't been shown yet
@@ -1321,7 +1255,7 @@ public class RagPipeline
 		foreach (var wm in _workingMemoryManager.GetWorkingMemory(npcId)
 			.Where(m => !string.IsNullOrEmpty(m.FlavourText) && !m.FlavourPrinted))
 		{
-			ConsoleEx.Dim($"\n{wm.FlavourText}\n");
+			_view.Line(Style.Dim, $"\n{wm.FlavourText}\n");
 			wm.FlavourPrinted = true;
 		}
 	}
@@ -1402,7 +1336,7 @@ public class RagPipeline
 		const int MaxAttempts = 2;
 
 		using var dotsCts = new CancellationTokenSource();
-		var dots = ShowThinkingAsync(dotsCts.Token);
+		var dots = _view.ThinkingAsync(dotsCts.Token);
 
 		var prompt = systemPrompt;
 		var response = string.Empty;
@@ -1461,7 +1395,7 @@ public class RagPipeline
 	{
 		if (!_outputConfig.UseStreaming)
 		{
-			Console.Write(text);
+			_view.Write(text);
 			return;
 		}
 
@@ -1470,7 +1404,7 @@ public class RagPipeline
 		for (int i = 0; i < words.Length; i++)
 		{
 			var token = i < words.Length - 1 ? words[i] + " " : words[i];
-			Console.Write(token);
+			_view.Write(token);
 			sb.Append(token);
 
 			var delay = GetPacingDelay(sb);
@@ -1548,16 +1482,14 @@ public class RagPipeline
 	private void LogClaim(string message)
 	{
 		if (!_systemConfig.LogClaimDetection) return;
-		Console.ForegroundColor = ConsoleColor.DarkCyan;
-		Console.WriteLine(message);
-		Console.ResetColor();
+		_view.Line(Style.DevNote, message);
 	}
 
 	private void LogCritique(string message)
 	{
 		if (!_systemConfig.LogCritique) return;
 
-		ConsoleEx.Dim(message);
+		_view.Line(Style.Dim, message);
 	}
 
 	// ── Background post-turn work ──────────────────────────────────────────────
@@ -1574,9 +1506,7 @@ public class RagPipeline
 			// This background task does the NPC-state SaveAsync, so a swallowed failure here
 			// means silently lost persistence. Always surface it — not gated on LogMemory,
 			// unlike the routine memory-bookkeeping traces.
-			Console.ForegroundColor = ConsoleColor.DarkYellow;
-			Console.WriteLine($"[memory] background work failed for {npcId}: {ex.Message}");
-			Console.ResetColor();
+			_view.Line(Style.DevWarn, $"[memory] background work failed for {npcId}: {ex.Message}");
 		}
 	}
 
@@ -1695,7 +1625,7 @@ public class RagPipeline
 				var credLog = _systemConfig.LogMemoryCredibility
 					? $", credibility: {memory.Credibility:F2}"
 					: string.Empty;
-				Console.WriteLine($"[memory] stored: \"{memory.Content}\" (fidelity: {memory.Fidelity:F2}{credLog})");
+				_view.Line(Style.Debug, $"[memory] stored: \"{memory.Content}\" (fidelity: {memory.Fidelity:F2}{credLog})");
 			}
 		}
 	}

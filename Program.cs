@@ -33,6 +33,11 @@ var saveTemplatePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data
 // Regional speech registers — referenced by NpcState.Accent, injected by PersonaBuilder.
 NPCRAGSystem.Utils.AccentRegistry.Load(Path.Combine(worldPath, "accents.json"));
 
+// The front end. Everything the player sees or types goes through this; swap it for a Unity
+// bridge and the engine runs unchanged.
+NPCRAGSystem.Game.IO.IGameView view = NPCRAGSystem.Game.IO.ConsoleGameView.Instance;
+NPCRAGSystem.Utils.ConsoleEx.View = view;
+
 var systemConfig = new SystemConfig();
 var outputConfig = new OutputConfig();
 
@@ -287,6 +292,7 @@ try
         KnowledgeStore = knowledgeStore,
         LoreManifest = loreManifest,
         PeopleTopics = await NPCRAGSystem.Knowledge.PeopleTopics.LoadAsync(Path.Combine(classifierPath, "people_topics.json")),
+        View = view,
         LoreFiles = Directory.GetFiles(lorePath, "*.txt", SearchOption.AllDirectories).Select(Path.GetFileName).ToList()!
     });
 
@@ -330,5 +336,6 @@ await new GameLoop(
     systemConfig,
     gossipService!,
     primaryModelName: selectedModel,
-    compareLlms: compareLlms
+    compareLlms: compareLlms,
+    view: view
 ).RunAsync();

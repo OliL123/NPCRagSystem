@@ -1,3 +1,4 @@
+using NPCRAGSystem.Game.IO;
 using NPCRAGSystem.Configuration;
 using NPCRAGSystem.State.Managers;
 using NPCRAGSystem.State.Repositories;
@@ -27,6 +28,9 @@ public class GameLoop
     private readonly IReadOnlyList<(string name, ILlmService llm)> _compareLlms;
     private readonly string _primaryModelName;
 
+    // Everything the player sees and types goes through here (the console, or a Unity front end).
+    private readonly IGameView _view;
+
     private string? _activeNpcId;
     private int _mottePetCount;
 
@@ -44,7 +48,8 @@ public class GameLoop
         SystemConfig systemConfig,
         GossipService gossipService,
         string primaryModelName = "default",
-        IReadOnlyList<(string name, ILlmService llm)>? compareLlms = null)
+        IReadOnlyList<(string name, ILlmService llm)>? compareLlms = null,
+        IGameView? view = null)
     {
         _pipeline = pipeline;
         _npcRegistry = npcRegistry;
@@ -60,6 +65,7 @@ public class GameLoop
         _gossipService = gossipService;
         _primaryModelName = primaryModelName;
         _compareLlms = compareLlms ?? new List<(string, ILlmService)>();
+        _view = view ?? ConsoleGameView.Instance;
     }
 
     // ── Entry point ───────────────────────────────────────────────────────────
@@ -69,16 +75,16 @@ public class GameLoop
         if (_systemConfig.DevMode)
         {
             var compareHint = _compareLlms.Count > 0 ? " | 'compare <msg>'" : "";
-            Console.WriteLine("Commands: 'move' | 'leave' | 'stats' | 'time' | 'talk <npc>' | " +
+            _view.Line("Commands: 'move' | 'leave' | 'stats' | 'time' | 'talk <npc>' | " +
                               "'wm <note> [| <flavour>] [| !]' | 'debug <npc> <attr> <val>' | " +
                               "'tag <good|edit|discard> [texture] [| note]' | 'forget' | 'reset <npc>' | " +
                               $"'collect <on|off>' | 'advance <Nh | Nd>' | 'setloc <loc>' | 'journal' | 'validate'{compareHint} | 'quit'  [dev]");
         }
         else
         {
-            Console.WriteLine("Commands: 'move' | 'leave' | 'time' | 'journal' | 'quit'");
+            _view.Line("Commands: 'move' | 'leave' | 'time' | 'journal' | 'quit'");
         }
-        Console.WriteLine();
+        _view.Line();
 
         if (!_systemConfig.SkipIntro && !_playerStateManager.HasCompletedIntro)
             await IntroSequenceAsync();
@@ -92,7 +98,7 @@ public class GameLoop
     {
         _gameStateManager.CurrentLocation = "sleeping_hound_bar";
 
-        ConsoleEx.Dim(
+        _view.Line(Style.Dim, 
             "\nSomething tugs at the top of your head. Or at least you think that is the top of your head. " +
             "A deep throbbing ache pounds at your skull, making it a bit hard to tell anything from everything.\n\n" +
             "Turns out, it was a horse eating your hair. After further investigation, you find out you're in its " +
@@ -100,16 +106,14 @@ public class GameLoop
             "You don't know why you're in there, how it got to this, or even your name. " +
             "Maybe it's best to ask someone... There seems to be an inn behind you.\n");
 
-        Console.WriteLine("Actions:");
-        Console.WriteLine("  1. The Sleeping Hound\n");
+        _view.Line("Actions:");
+        _view.Line("  1. The Sleeping Hound\n");
 
         while (true)
         {
-            Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.Write("> ");
-            Console.ResetColor();
+            _view.Write(Style.Prompt, "> ");
 
-            var choice = Console.ReadLine()?.Trim() ?? "";
+            var choice = _view.ReadLine()?.Trim() ?? "";
 
             if (choice.Equals("quit", StringComparison.OrdinalIgnoreCase))
             {
@@ -123,10 +127,10 @@ public class GameLoop
                 || choice.Length == 0)
                 break;
 
-            ConsoleEx.Dim("  (type 1 or the name)");
+            _view.Line(Style.Dim, "  (type 1 or the name)");
         }
 
-        ConsoleEx.Dim("\nThe warmth hits you first — woodsmoke, old ale, and something frying somewhere in the back. " +
+        _view.Line(Style.Dim, "\nThe warmth hits you first — woodsmoke, old ale, and something frying somewhere in the back. " +
                           "The common room is mostly empty this early.\n");
 
         var corin = _npcRegistry.GetAllNpcs()
@@ -152,26 +156,20 @@ public class GameLoop
         // The player doesn't know Corin yet — show him as "???" like any unmet NPC
         var corinLabel = GetDisplayName(corin);
 
-        Console.ForegroundColor = ConsoleColor.DarkYellow;
-        Console.WriteLine("--- Speaking with someone ---");
-        Console.ResetColor();
+        _view.Line(Style.Speaker, "--- Speaking with someone ---");
 
         if (!string.IsNullOrEmpty(corin.PhysicalDescription))
         {
-            ConsoleEx.Dim($"\n{corin.PhysicalDescription}\n");
+            _view.Line(Style.Dim, $"\n{corin.PhysicalDescription}\n");
         }
 
-        Console.ForegroundColor = ConsoleColor.DarkYellow;
-        Console.Write($"\n{corinLabel}: ");
-        Console.ResetColor();
-        Console.WriteLine("Oi lad, you're the one in the trough right?");
+        _view.Write(Style.Speaker, $"\n{corinLabel}: ");
+        _view.Line("Oi lad, you're the one in the trough right?");
 
-        ConsoleEx.Dim("\n  *You hear a woman laughing in the back.*\n");
+        _view.Line(Style.Dim, "\n  *You hear a woman laughing in the back.*\n");
 
-        Console.ForegroundColor = ConsoleColor.DarkYellow;
-        Console.Write($"{corinLabel}: ");
-        Console.ResetColor();
-        Console.WriteLine("Say son, do you remember anything about last night?\n");
+        _view.Write(Style.Speaker, $"{corinLabel}: ");
+        _view.Line("Say son, do you remember anything about last night?\n");
 
         _conversationTracker.AddConversationTurn(
             corin.Id,
@@ -182,11 +180,9 @@ public class GameLoop
         string firstResponse;
         while (true)
         {
-            Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.Write("You: ");
-            Console.ResetColor();
+            _view.Write(Style.Prompt, "You: ");
 
-            firstResponse = Console.ReadLine()?.Trim() ?? "";
+            firstResponse = _view.ReadLine()?.Trim() ?? "";
 
             if (firstResponse.Equals("quit", StringComparison.OrdinalIgnoreCase))
             {
@@ -217,24 +213,20 @@ public class GameLoop
             corinBridge = "Heh. Well, no matter — I never did catch your name through all that. What do they call you?";
         }
 
-        Console.WriteLine();
-        Console.ForegroundColor = ConsoleColor.DarkYellow;
-        Console.Write($"\n{corinLabel}: ");
-        Console.ResetColor();
-        Console.WriteLine(corinBridge);
-        Console.WriteLine();
+        _view.Line();
+        _view.Write(Style.Speaker, $"\n{corinLabel}: ");
+        _view.Line(corinBridge);
+        _view.Line();
 
         _conversationTracker.AddConversationTurn(corin.Id, firstResponse, corinBridge);
 
         // ── Name capture ──────────────────────────────────────────────────────
         while (true)
         {
-            ConsoleEx.Dim("(What is your name? Type it and press Enter.)");
-            Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.Write("Your name: ");
-            Console.ResetColor();
+            _view.Line(Style.Dim, "(What is your name? Type it and press Enter.)");
+            _view.Write(Style.Prompt, "Your name: ");
 
-            var nameInput = Console.ReadLine()?.Trim();
+            var nameInput = _view.ReadLine()?.Trim();
             if (string.IsNullOrEmpty(nameInput)) continue;
             if (nameInput.Equals("quit", StringComparison.OrdinalIgnoreCase))
             {
@@ -258,11 +250,9 @@ public class GameLoop
 
             await EndConversationAsync(corin);
 
-            Console.ForegroundColor = ConsoleColor.Green;
-            Console.WriteLine($"\n[You've met {corin.Name}!]");
-            Console.ResetColor();
+            _view.Line(Style.Discovery, $"\n[You've met {corin.Name}!]");
 
-            ConsoleEx.Dim("\nYour memory is still a fog. The people here might know something about who you are — it could be worth asking around.\n");
+            _view.Line(Style.Dim, "\nYour memory is still a fog. The people here might know something about who you are — it could be worth asking around.\n");
 
             await LocationLoopAsync();
             return;
@@ -282,7 +272,7 @@ public class GameLoop
 
             if (location == null)
             {
-                Console.WriteLine($"[error] Unknown location '{locId}'. Resetting to sleeping_hound_bar.");
+                _view.Line($"[error] Unknown location '{locId}'. Resetting to sleeping_hound_bar.");
                 _gameStateManager.CurrentLocation = "sleeping_hound_bar";
                 lastRenderedLocId = null;
                 continue;
@@ -295,11 +285,9 @@ public class GameLoop
                 RenderLocation(location, locId, npcsHere);
             }
 
-            Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.Write("> ");
-            Console.ResetColor();
+            _view.Write(Style.Prompt, "> ");
 
-            var input = Console.ReadLine()?.Trim();
+            var input = _view.ReadLine()?.Trim();
             if (string.IsNullOrEmpty(input)) continue;
 
             var cmd = await TryHandleCommandAsync(input, null);
@@ -427,7 +415,7 @@ public class GameLoop
                 continue;
             }
 
-            ConsoleEx.Dim("  (type a number, a name, or 'look' / 'time')");
+            _view.Line(Style.Dim, "  (type a number, a name, or 'look' / 'time')");
         }
     }
 
@@ -438,21 +426,19 @@ public class GameLoop
 
         var flavour = _locationRegistry.GetFlavourText(locId, _gameStateManager.CurrentHour, npcsHere.Count > 0);
 
-        Console.ForegroundColor = ConsoleColor.DarkYellow;
-        Console.WriteLine($"\n── {location.Name} ── Day {_gameStateManager.CurrentDay}, {_gameStateManager.CurrentHour:D2}:{_gameStateManager.CurrentMinute:D2} — {WorldContext.WeatherFromDay(_gameStateManager.CurrentDay)}");
-        Console.ResetColor();
+        _view.Line(Style.Heading, $"\n── {location.Name} ── Day {_gameStateManager.CurrentDay}, {_gameStateManager.CurrentHour:D2}:{_gameStateManager.CurrentMinute:D2} — {WorldContext.WeatherFromDay(_gameStateManager.CurrentDay)}");
 
         if (!string.IsNullOrEmpty(flavour))
         {
-            ConsoleEx.Dim(flavour);
+            _view.Line(Style.Dim, flavour);
         }
 
-        Console.WriteLine();
+        _view.Line();
 
         if (hasMotte)
         {
             var motteLabel = _mottePetCount >= 4 ? "Motte (ignoring you)" : "Pet Motte";
-            Console.WriteLine($"  1. {motteLabel}");
+            _view.Line($"  1. {motteLabel}");
         }
 
         // NPCs in an active happening are shown under it, not loose in the room.
@@ -462,18 +448,18 @@ public class GameLoop
         if (loosePeople.Count > 0)
         {
             for (int i = 0; i < loosePeople.Count; i++)
-                Console.WriteLine($"  {i + 1 + npcOffset}. {GetNpcLabel(loosePeople[i])}");
+                _view.Line($"  {i + 1 + npcOffset}. {GetNpcLabel(loosePeople[i])}");
         }
         else if (!hasMotte && activeHappenings.Count == 0)
         {
-            ConsoleEx.Dim("  (no one here)");
+            _view.Line(Style.Dim, "  (no one here)");
         }
 
         int totalPeople = loosePeople.Count + npcOffset;
 
         if (location.ConnectedLocations.Count > 0)
         {
-            Console.WriteLine();
+            _view.Line();
             for (int i = 0; i < location.ConnectedLocations.Count; i++)
             {
                 var connLoc = _locationRegistry.GetLocation(location.ConnectedLocations[i]);
@@ -488,22 +474,20 @@ public class GameLoop
                 bool isGate = locId == "antitheis_north_gate" && location.ConnectedLocations[i] == "antitheis_outer_ring";
                 if (isGate && !_playerStateManager.HasFlag("gate_north_cleared"))
                 {
-                    ConsoleEx.Dim($"  {i + 1 + totalPeople}. → {connLoc?.Name}  (speak to the sergeant first)");
+                    _view.Line(Style.Dim, $"  {i + 1 + totalPeople}. → {connLoc?.Name}  (speak to the sergeant first)");
                 }
                 else if (isGate)
                 {
-                    Console.ForegroundColor = ConsoleColor.Green;
-                    Console.WriteLine($"  {i + 1 + totalPeople}. → {connLoc?.Name}  ({travelTime})");
-                    Console.ResetColor();
+                    _view.Line(Style.Exit, $"  {i + 1 + totalPeople}. → {connLoc?.Name}  ({travelTime})");
                 }
                 // Closed locations are shown faded and can't be entered until they open.
                 else if (connLoc != null && !connLoc.IsOpenAt(_gameStateManager.CurrentHour))
                 {
-                    ConsoleEx.Dim($"  {i + 1 + totalPeople}. → {connLoc.Name}  (closed)");
+                    _view.Line(Style.Dim, $"  {i + 1 + totalPeople}. → {connLoc.Name}  (closed)");
                 }
                 else
                 {
-                    Console.WriteLine($"  {i + 1 + totalPeople}. → {connLoc?.Name ?? location.ConnectedLocations[i]}  ({travelTime})");
+                    _view.Line($"  {i + 1 + totalPeople}. → {connLoc?.Name ?? location.ConnectedLocations[i]}  ({travelTime})");
                 }
             }
         }
@@ -513,10 +497,10 @@ public class GameLoop
         if (knockDoors.Count > 0)
         {
             int afterExits = totalPeople + location.ConnectedLocations.Count;
-            Console.WriteLine();
+            _view.Line();
             for (int i = 0; i < knockDoors.Count; i++)
             {
-                ConsoleEx.Dim($"  {afterExits + i + 1}. Knock on {knockDoors[i].label}");
+                _view.Line(Style.Dim, $"  {afterExits + i + 1}. Knock on {knockDoors[i].label}");
             }
         }
 
@@ -524,20 +508,18 @@ public class GameLoop
         if (activeHappenings.Count > 0)
         {
             int afterKnock = totalPeople + location.ConnectedLocations.Count + knockDoors.Count;
-            Console.WriteLine();
+            _view.Line();
             for (int i = 0; i < activeHappenings.Count; i++)
             {
                 var h = activeHappenings[i];
                 var hint = gatheredByHappening.TryGetValue(h.Id, out var folk) && folk.Count > 0
                     ? $"  ({folk.Count} {(folk.Count == 1 ? "person" : "people")} here)"
                     : "";
-                Console.ForegroundColor = ConsoleColor.DarkCyan;
-                Console.WriteLine($"  {afterKnock + i + 1}. → check out {h.Label}{hint}");
-                Console.ResetColor();
+                _view.Line(Style.Door, $"  {afterKnock + i + 1}. → check out {h.Label}{hint}");
             }
         }
 
-        Console.WriteLine();
+        _view.Line();
     }
 
     // NPCs who can be roused at this location right now: their home_door is here and they
@@ -627,7 +609,7 @@ public class GameLoop
     {
         if (!string.IsNullOrEmpty(happening.Description))
         {
-            ConsoleEx.Dim($"\n{happening.Description}\n");
+            _view.Line(Style.Dim, $"\n{happening.Description}\n");
         }
 
         // Flavour-only happening — a beat, then back to the room.
@@ -635,15 +617,13 @@ public class GameLoop
 
         while (true)
         {
-            Console.WriteLine($"At {happening.Label}:");
+            _view.Line($"At {happening.Label}:");
             for (int i = 0; i < folk.Count; i++)
-                Console.WriteLine($"  {i + 1}. {GetNpcLabel(folk[i])}");
-            ConsoleEx.Dim($"  {folk.Count + 1}. (step away)");
+                _view.Line($"  {i + 1}. {GetNpcLabel(folk[i])}");
+            _view.Line(Style.Dim, $"  {folk.Count + 1}. (step away)");
 
-            Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.Write("> ");
-            Console.ResetColor();
-            var input = Console.ReadLine()?.Trim();
+            _view.Write(Style.Prompt, "> ");
+            var input = _view.ReadLine()?.Trim();
             if (string.IsNullOrEmpty(input)) return;
 
             if (int.TryParse(input, out var num))
@@ -684,7 +664,7 @@ public class GameLoop
                 continue;
             }
 
-            ConsoleEx.Dim("  (a number, a name, or 'back')");
+            _view.Line(Style.Dim, "  (a number, a name, or 'back')");
         }
     }
 
@@ -695,7 +675,7 @@ public class GameLoop
         var hour = _gameStateManager.CurrentHour;
         var asleep = npc.IsAsleepAt(hour);
 
-        ConsoleEx.Dim(asleep
+        _view.Line(Style.Dim, asleep
             ? "\nYou knock. After a long pause and the sound of someone stirring within, the door opens."
             : "\nYou knock. After a moment, the door opens.");
 
@@ -791,7 +771,6 @@ public class GameLoop
     private void PetMotte()
     {
         _mottePetCount++;
-        Console.ForegroundColor = ConsoleColor.DarkGray;
         string motteText = _mottePetCount switch
         {
             1 => "\nMotte opens one eye when you crouch beside her, decides you're acceptable, " +
@@ -801,8 +780,7 @@ public class GameLoop
             3 => "\nMotte opens one eye, looks at your hand, and very deliberately turns her head the other way.\n",
             _  => "\nMotte gets up, walks to the other side of the fireplace, and lies down with her back to you.\n"
         };
-        Console.WriteLine(motteText);
-        Console.ResetColor();
+        _view.Line(Style.Dim, motteText);
     }
 
     // ── Conversation loop ─────────────────────────────────────────────────────
@@ -830,7 +808,7 @@ public class GameLoop
 
         if (input.Equals("time", StringComparison.OrdinalIgnoreCase))
         {
-            ConsoleEx.Dim($"[time] Day {_gameStateManager.CurrentDay}, {_gameStateManager.CurrentHour:D2}:{_gameStateManager.CurrentMinute:D2} — {WorldContext.WeatherFromDay(_gameStateManager.CurrentDay)}");
+            _view.Line(Style.Dim, $"[time] Day {_gameStateManager.CurrentDay}, {_gameStateManager.CurrentHour:D2}:{_gameStateManager.CurrentMinute:D2} — {WorldContext.WeatherFromDay(_gameStateManager.CurrentDay)}");
             return CommandResult.Ok;
         }
 
@@ -842,7 +820,7 @@ public class GameLoop
             if (IsDurationArg(waitArg))
             {
                 await TryAdvanceByArgAsync(waitArg);
-                ConsoleEx.Dim($"[time] Day {_gameStateManager.CurrentDay}, {_gameStateManager.CurrentHour:D2}:{_gameStateManager.CurrentMinute:D2} — {WorldContext.WeatherFromDay(_gameStateManager.CurrentDay)}");
+                _view.Line(Style.Dim, $"[time] Day {_gameStateManager.CurrentDay}, {_gameStateManager.CurrentHour:D2}:{_gameStateManager.CurrentMinute:D2} — {WorldContext.WeatherFromDay(_gameStateManager.CurrentDay)}");
                 return CommandResult.Ok;
             }
         }
@@ -851,10 +829,10 @@ public class GameLoop
         if (input.Equals("journal", StringComparison.OrdinalIgnoreCase))
         {
             var entries = _playerStateManager.Journal;
-            if (entries.Count == 0) ConsoleEx.Dim("[journal] Nothing noted yet.");
+            if (entries.Count == 0) _view.Line(Style.Dim, "[journal] Nothing noted yet.");
             else
                 foreach (var e in entries)
-                    ConsoleEx.Dim($"[journal] Day {e.Day}, from {e.Source}: {e.Text}");
+                    _view.Line(Style.Dim, $"[journal] Day {e.Day}, from {e.Source}: {e.Text}");
             return CommandResult.Ok;
         }
 
@@ -866,7 +844,7 @@ public class GameLoop
         // Commands that act on the active NPC need one; at a menu there isn't one.
         CommandResult NeedsNpc(string name)
         {
-            ConsoleEx.Dim($"[{name}] enter a conversation first — no active NPC.");
+            _view.Line(Style.Dim, $"[{name}] enter a conversation first — no active NPC.");
             return CommandResult.Ok;
         }
 
@@ -897,15 +875,15 @@ public class GameLoop
             var locId = input.Length > 6 ? input[7..].Trim() : "";
             if (string.IsNullOrEmpty(locId))
             {
-                ConsoleEx.Dim("[setloc] usage: setloc <location id>. Locations:");
+                _view.Line(Style.Dim, "[setloc] usage: setloc <location id>. Locations:");
                 foreach (var l in _locationRegistry.GetAllLocations().OrderBy(l => l.Id))
-                    ConsoleEx.Dim($"  {l.Id}  ({l.Name})");
+                    _view.Line(Style.Dim, $"  {l.Id}  ({l.Name})");
                 return CommandResult.Ok;
             }
             var loc = _locationRegistry.GetLocation(locId);
-            if (loc == null) { ConsoleEx.Dim($"[setloc] no location '{locId}'. Type 'setloc' to list ids."); return CommandResult.Ok; }
+            if (loc == null) { _view.Line(Style.Dim, $"[setloc] no location '{locId}'. Type 'setloc' to list ids."); return CommandResult.Ok; }
             _gameStateManager.CurrentLocation = locId;
-            ConsoleEx.Dim($"[setloc] location → {loc.Name} ({locId}). NPC prompts will now say you're here.");
+            _view.Line(Style.Dim, $"[setloc] location → {loc.Name} ({locId}). NPC prompts will now say you're here.");
             return CommandResult.Ok;
         }
 
@@ -919,7 +897,7 @@ public class GameLoop
                 "off" => false,
                 _ => !_systemConfig.CollectionMode,
             };
-            ConsoleEx.Dim(_systemConfig.CollectionMode
+            _view.Line(Style.Dim, _systemConfig.CollectionMode
                 ? "[collect] ON — memory/state side-effects off; turns are isolated for clean training capture."
                 : "[collect] OFF — normal play (memory + state evolution active).");
             return CommandResult.Ok;
@@ -965,7 +943,7 @@ public class GameLoop
             if (activeNpc == null) return NeedsNpc("forget");
             _conversationTracker.ClearConversationHistory(activeNpc.Id);
             _workingMemoryManager.ClearWorkingMemory(activeNpc.Id);
-            ConsoleEx.Dim("[forget] conversation thread + working memory cleared — next reply starts fresh.");
+            _view.Line(Style.Dim, "[forget] conversation thread + working memory cleared — next reply starts fresh.");
             return CommandResult.Ok;
         }
 
@@ -976,16 +954,16 @@ public class GameLoop
             var query = input.Length > 4 ? input[5..].Trim() : "";
             if (string.IsNullOrEmpty(query))
             {
-                ConsoleEx.Dim("[talk] usage: talk <npc id or name>. Known NPCs:");
+                _view.Line(Style.Dim, "[talk] usage: talk <npc id or name>. Known NPCs:");
                 foreach (var n in _npcRegistry.GetAllNpcs().OrderBy(n => n.Id))
-                    ConsoleEx.Dim($"  {n.Id}  ({n.Name})");
+                    _view.Line(Style.Dim, $"  {n.Id}  ({n.Name})");
                 return CommandResult.Ok;
             }
             var target = _npcRegistry.Resolve(query);
-            if (target == null) { ConsoleEx.Dim($"[talk] No NPC matching '{query}'."); return CommandResult.Ok; }
+            if (target == null) { _view.Line(Style.Dim, $"[talk] No NPC matching '{query}'."); return CommandResult.Ok; }
             if (activeNpc != null && target.Id == activeNpc.Id)
             {
-                ConsoleEx.Dim($"[talk] Already speaking with {GetDisplayName(activeNpc)}.");
+                _view.Line(Style.Dim, $"[talk] Already speaking with {GetDisplayName(activeNpc)}.");
                 return CommandResult.Ok;
             }
             // Jump the player to wherever the NPC actually is (per their schedule), so the
@@ -1009,9 +987,7 @@ public class GameLoop
         async Task IntroduceAsync(NpcState who, bool roused)
         {
             var known = IsNpcKnown(who);
-            Console.ForegroundColor = ConsoleColor.DarkYellow;
-            Console.WriteLine(known ? $"\n--- Speaking with {who.Name} ---" : "\n--- Speaking with someone ---");
-            Console.ResetColor();
+            _view.Line(Style.Speaker, known ? $"\n--- Speaking with {who.Name} ---" : "\n--- Speaking with someone ---");
 
             // When roused at the door, the knock already set the scene, and the NPC is home and
             // off-schedule — describing them at their daytime work would be wrong, so skip the
@@ -1020,11 +996,11 @@ public class GameLoop
             var emotionNote = GetDominantEmotionIntro(who);
             if (!string.IsNullOrEmpty(introText))
             {
-                ConsoleEx.Dim(emotionNote != null ? $"\n{introText} {emotionNote}\n" : $"\n{introText}\n");
+                _view.Line(Style.Dim, emotionNote != null ? $"\n{introText} {emotionNote}\n" : $"\n{introText}\n");
             }
             else if (emotionNote != null)
             {
-                ConsoleEx.Dim($"\n{emotionNote}\n");
+                _view.Line(Style.Dim, $"\n{emotionNote}\n");
             }
 
             // The NPC may speak first — but not always. Guarded, wary, hostile or grieving characters
@@ -1033,7 +1009,7 @@ public class GameLoop
             if (!roused && ShouldOpen(who))
             {
                 // The pipeline prints the opener itself (??? prefix + thinking dots + streamed line).
-                try { await _pipeline.GenerateOpenerAsync(who.Id, GetDisplayName(who)); Console.WriteLine(); }
+                try { await _pipeline.GenerateOpenerAsync(who.Id, GetDisplayName(who)); _view.Line(); }
                 catch (Exception ex) when (IsLlmTransportError(ex)) { /* no opener */ }
             }
 
@@ -1053,11 +1029,9 @@ public class GameLoop
             // leaving) further down.
             await _pipeline.FlushPendingMemoryWorkAsync(npc.Id);
 
-            Console.ForegroundColor = ConsoleColor.Cyan;
-            Console.Write("You: ");
-            Console.ResetColor();
+            _view.Write(Style.Prompt, "You: ");
 
-            var input = Console.ReadLine()?.Trim();
+            var input = _view.ReadLine()?.Trim();
 
             if (string.IsNullOrEmpty(input))
             {
@@ -1106,7 +1080,7 @@ public class GameLoop
             try
             {
                 var response = await _pipeline.QueryAsync(npc.Id, input, GetDisplayName(npc));
-                Console.WriteLine();
+                _view.Line();
 
                 // Reveal the NPC's name once it's in play — either the NPC said their own
                 // first name, or the player addressed them by it (e.g. "You Sael?").
@@ -1122,9 +1096,7 @@ public class GameLoop
                     if (nameInPlay)
                     {
                         await _playerStateManager.RevealNpcAsync(npc.Id);
-                        Console.ForegroundColor = ConsoleColor.Green;
-                        Console.WriteLine($"\n[You've met {npc.Name}!]");
-                        Console.ResetColor();
+                        _view.Line(Style.Discovery, $"\n[You've met {npc.Name}!]");
                     }
                 }
 
@@ -1155,7 +1127,7 @@ public class GameLoop
                     if (farewell != null)
                     {
                         var displayName = IsNpcKnown(npc) ? npc.Name : "They";
-                        ConsoleEx.Dim($"\n{displayName}: {farewell}");
+                        _view.Line(Style.Dim, $"\n{displayName}: {farewell}");
                         await EndConversationAsync(npc, "You had to break off and go; your time was needed elsewhere.");
                         return;
                     }
@@ -1163,7 +1135,7 @@ public class GameLoop
             }
             catch (Exception ex) when (IsLlmTransportError(ex)) { PrintError(ex.Message); }
 
-            Console.WriteLine();
+            _view.Line();
         }
     }
 
@@ -1238,7 +1210,7 @@ public class GameLoop
 
     private async Task SaveAndQuitAsync(string? npcId)
     {
-        Console.WriteLine();
+        _view.Line();
         if (npcId != null)
         {
             var npc = _npcRegistry.GetNpc(npcId);
@@ -1260,20 +1232,20 @@ public class GameLoop
     private async Task MoveToLocation(string locationId)
     {
         var target = _locationRegistry.GetLocation(locationId);
-        if (target == null) { Console.WriteLine($"[error] Location '{locationId}' not found."); return; }
+        if (target == null) { _view.Line($"[error] Location '{locationId}' not found."); return; }
 
         // The south gate stays shut to the city until the watch has waved you through.
         if (_gameStateManager.CurrentLocation == "antitheis_north_gate"
             && locationId == "antitheis_outer_ring"
             && !_playerStateManager.HasFlag("gate_north_cleared"))
         {
-            ConsoleEx.Dim("  The watch hasn't waved you through yet. Speak to the sergeant at the gate first.");
+            _view.Line(Style.Dim, "  The watch hasn't waved you through yet. Speak to the sergeant at the gate first.");
             return;
         }
 
         if (!target.IsOpenAt(_gameStateManager.CurrentHour))
         {
-            ConsoleEx.Dim($"  {target.Name} is locked at this hour.");
+            _view.Line(Style.Dim, $"  {target.Name} is locked at this hour.");
             return;
         }
 
@@ -1282,7 +1254,7 @@ public class GameLoop
 
         if (advancesDay)
         {
-            ConsoleEx.Dim($"\n[travel] Travelling to {target.Name} advances the day.");
+            _view.Line(Style.Dim, $"\n[travel] Travelling to {target.Name} advances the day.");
             await _gameStateManager.AdvanceDayAsync(1,
                 _systemConfig.PersistsGameState);
         }
@@ -1299,20 +1271,18 @@ public class GameLoop
 
     private async Task HandleMoveCommand(string input, LocationState location)
     {
-        if (location.ConnectedLocations.Count == 0) { Console.WriteLine("  (nowhere to go from here)"); return; }
+        if (location.ConnectedLocations.Count == 0) { _view.Line("  (nowhere to go from here)"); return; }
 
-        Console.WriteLine("\nWhere?");
+        _view.Line("\nWhere?");
         for (int i = 0; i < location.ConnectedLocations.Count; i++)
         {
             var cl = _locationRegistry.GetLocation(location.ConnectedLocations[i]);
-            Console.WriteLine($"  {i + 1}. {cl?.Name ?? location.ConnectedLocations[i]}");
+            _view.Line($"  {i + 1}. {cl?.Name ?? location.ConnectedLocations[i]}");
         }
 
-        Console.ForegroundColor = ConsoleColor.Cyan;
-        Console.Write("> ");
-        Console.ResetColor();
+        _view.Write(Style.Prompt, "> ");
 
-        var choice = Console.ReadLine()?.Trim();
+        var choice = _view.ReadLine()?.Trim();
         if (string.IsNullOrEmpty(choice)) return;
 
         string? targetId = null;
@@ -1326,7 +1296,7 @@ public class GameLoop
                        c.Contains(choice, StringComparison.OrdinalIgnoreCase);
             });
 
-        if (targetId == null) { Console.WriteLine("  (no matching exit)"); return; }
+        if (targetId == null) { _view.Line("  (no matching exit)"); return; }
         await MoveToLocation(targetId);
     }
 
@@ -1336,18 +1306,18 @@ public class GameLoop
     {
         if (_compareLlms.Count == 0)
         {
-            ConsoleEx.Dim("[compare] No comparison models selected at startup.");
+            _view.Line(Style.Dim, "[compare] No comparison models selected at startup.");
             return;
         }
 
         var message = input["compare ".Length..].Trim();
         if (string.IsNullOrEmpty(message))
         {
-            ConsoleEx.Dim("[compare] Usage: compare <message>");
+            _view.Line(Style.Dim, "[compare] Usage: compare <message>");
             return;
         }
 
-        ConsoleEx.Dim($"[compare] {_primaryModelName} vs {string.Join(", ", _compareLlms.Select(c => c.name))}");
+        _view.Line(Style.Dim, $"[compare] {_primaryModelName} vs {string.Join(", ", _compareLlms.Select(c => c.name))}");
 
         await _pipeline.CompareAsync(npcId, message, _compareLlms, _primaryModelName);
     }
@@ -1367,12 +1337,12 @@ public class GameLoop
 
         if (tag is not ("good" or "edit" or "discard"))
         {
-            ConsoleEx.Dim("[tag] usage: tag <good|edit|discard> [texture] [| note]");
+            _view.Line(Style.Dim, "[tag] usage: tag <good|edit|discard> [texture] [| note]");
             return;
         }
 
         var ok = _pipeline.TagLastTurn(tag, texture, note);
-        ConsoleEx.Dim(ok
+        _view.Line(Style.Dim, ok
             ? $"[tag] {tag}{(texture != null ? $" ({texture})" : "")} recorded."
             : "[tag] nothing to tag yet — say something to the NPC first.");
     }
@@ -1383,14 +1353,14 @@ public class GameLoop
         if (parts.Length < 2)
         {
             await _gameStateManager.AdvanceDayAsync(1, _systemConfig.PersistsGameState);
-            ConsoleEx.Dim($"[time] Day {_gameStateManager.CurrentDay}, {_gameStateManager.CurrentHour:D2}:{_gameStateManager.CurrentMinute:D2}");
+            _view.Line(Style.Dim, $"[time] Day {_gameStateManager.CurrentDay}, {_gameStateManager.CurrentHour:D2}:{_gameStateManager.CurrentMinute:D2}");
             return;
         }
 
         if (await TryAdvanceByArgAsync(parts[1]))
-            ConsoleEx.Dim($"[time] Day {_gameStateManager.CurrentDay}, {_gameStateManager.CurrentHour:D2}:{_gameStateManager.CurrentMinute:D2}");
+            _view.Line(Style.Dim, $"[time] Day {_gameStateManager.CurrentDay}, {_gameStateManager.CurrentHour:D2}:{_gameStateManager.CurrentMinute:D2}");
         else
-            Console.WriteLine("[advance] usage: advance <Nm | Nh | Nd>  e.g.  advance 30m  advance 2h  advance 1d");
+            _view.Line("[advance] usage: advance <Nm | Nh | Nd>  e.g.  advance 30m  advance 2h  advance 1d");
     }
 
     // True when arg is a bare duration: Nm (minutes), Nh (hours), Nd (days), or N (days).
@@ -1442,7 +1412,7 @@ public class GameLoop
         if (string.IsNullOrEmpty(content)) return;
 
         _workingMemoryManager.AddAuthoredWorkingMemory(npcId, content, flavourText, isSignificant);
-        ConsoleEx.Dim($"[wm] added: \"{content}\"" +
+        _view.Line(Style.Dim, $"[wm] added: \"{content}\"" +
             (!string.IsNullOrEmpty(flavourText) ? $" | flavour: \"{flavourText}\"" : "") +
             (isSignificant ? " | [significant]" : ""));
     }
@@ -1450,37 +1420,37 @@ public class GameLoop
     private void HandleResetCommand(string input)
     {
         var parts = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 2) { Console.WriteLine("[reset] usage: reset <npc_id or name>"); return; }
+        if (parts.Length != 2) { _view.Line("[reset] usage: reset <npc_id or name>"); return; }
 
         var target = _npcRegistry.Resolve(parts[1]);
-        if (target == null) { Console.WriteLine($"[reset] NPC '{parts[1]}' not found."); return; }
+        if (target == null) { _view.Line($"[reset] NPC '{parts[1]}' not found."); return; }
 
         _npcRegistry.ResetToBaseline(target.Id);
         _workingMemoryManager.ClearWorkingMemory(target.Id);
         _conversationTracker.ClearConversationHistory(target.Id);
 
-        ConsoleEx.Dim($"[reset] {target.Name} restored to authored baseline — player-derived memories, mood, and thread cleared.");
+        _view.Line(Style.Dim, $"[reset] {target.Name} restored to authored baseline — player-derived memories, mood, and thread cleared.");
     }
 
     private void HandleDebugCommand(string input)
     {
         var parts = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 4) { Console.WriteLine("[debug] usage: debug <npc_id> <attribute> <value>"); return; }
+        if (parts.Length != 4) { _view.Line("[debug] usage: debug <npc_id> <attribute> <value>"); return; }
 
         var attribute = parts[2].ToLowerInvariant();
 
-        if (!float.TryParse(parts[3], out var val)) { Console.WriteLine("[debug] usage: debug <npc_id> <attribute> <value>"); return; }
+        if (!float.TryParse(parts[3], out var val)) { _view.Line("[debug] usage: debug <npc_id> <attribute> <value>"); return; }
 
         var target = _npcRegistry.Resolve(parts[1]);
 
         if (target != null)
         {
             _npcRegistry.UpdateState(target.Id, attribute, val);
-            ConsoleEx.Dim($"[debug] {target.Name} {attribute} → {val:F2}");
+            _view.Line(Style.Dim, $"[debug] {target.Name} {attribute} → {val:F2}");
         }
         else
         {
-            Console.WriteLine($"[debug] NPC '{parts[1]}' not found.");
+            _view.Line($"[debug] NPC '{parts[1]}' not found.");
         }
     }
 
@@ -1518,35 +1488,31 @@ public class GameLoop
         var p = npc.PhysicalState;
         var r = npc.PlayerRelationship;
 
-        Console.ForegroundColor = ConsoleColor.DarkGray;
-        Console.WriteLine($"\n[stats] {npc.Name}");
-        Console.WriteLine($"  Emotional — fear:{e.Fear:F2} grief:{e.Grief:F2} hope:{e.Hope:F2} " +
+        _view.Line(Style.Dim, $"\n[stats] {npc.Name}");
+        _view.Line(Style.Dim, $"  Emotional — fear:{e.Fear:F2} grief:{e.Grief:F2} hope:{e.Hope:F2} " +
                            $"suspicion:{e.Suspicion:F2} anger:{e.Anger:F2} " +
                            $"anxiety:{e.Anxiety:F2} disgust:{e.Disgust:F2} guilt:{e.Guilt:F2}");
-        Console.WriteLine($"  Physical  — exhaustion:{p.Exhaustion:F2} pain:{p.Pain:F2} " +
+        _view.Line(Style.Dim, $"  Physical  — exhaustion:{p.Exhaustion:F2} pain:{p.Pain:F2} " +
                            $"intoxication:{p.Intoxication:F2} hunger:{p.Hunger:F2} illness:{p.Illness:F2}");
-        Console.WriteLine($"  Player    — trust:{r.TrustPlayer:F2} care:{r.CarePlayer:F2} " +
+        _view.Line(Style.Dim, $"  Player    — trust:{r.TrustPlayer:F2} care:{r.CarePlayer:F2} " +
                            $"gullibility:{r.Gullibility:F2} infatuation:{r.InfatuationPlayer:F2} " +
                            $"erratic:{r.PlayerErraticBehaviour:F2}");
-        Console.WriteLine($"  Memories  — world:{npc.WorldMemories.Count} orphan:{npc.OrphanMemories.Count} " +
+        _view.Line(Style.Dim, $"  Memories  — world:{npc.WorldMemories.Count} orphan:{npc.OrphanMemories.Count} " +
                            $"suspect:{npc.SuspectMemories.Count} episodic:{npc.EpisodicMemories.Count}");
 
         var workingMems = _workingMemoryManager.GetWorkingMemory(npc.Id);
         if (workingMems.Count > 0)
         {
-            Console.WriteLine("  Working memory:");
+            _view.Line(Style.Dim, "  Working memory:");
             foreach (var m in workingMems)
-                Console.WriteLine($"    [{(m.IsAuthored ? "authored" : "dynamic")}] {m.Content}" +
+                _view.Line(Style.Dim, $"    [{(m.IsAuthored ? "authored" : "dynamic")}] {m.Content}" +
                     (!string.IsNullOrEmpty(m.FlavourText) ? $" | flavour: \"{m.FlavourText}\"" : ""));
         }
 
-        Console.ResetColor();
     }
 
-    private static void PrintError(string message)
+    private void PrintError(string message)
     {
-        Console.ForegroundColor = ConsoleColor.Red;
-        Console.WriteLine($"[Error: {message}]");
-        Console.ResetColor();
+        _view.Line(Style.Error, $"[Error: {message}]");
     }
 }
