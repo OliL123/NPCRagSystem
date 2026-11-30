@@ -29,6 +29,31 @@ public class KnowledgeStore
 		[JsonPropertyName("districts")] public List<District> Districts { get; set; } = new();
 	}
 
+	// A dwelling in the world graph (docs/design/world_graph.md, section 3). People whose `home`
+	// is the same live together.
+	public class Home
+	{
+		[JsonPropertyName("id")] public string Id { get; set; } = string.Empty;
+		// How an NPC would name it: "the Hevrath house in the Outer Ring".
+		[JsonPropertyName("label")] public string Label { get; set; } = string.Empty;
+		// The location it's in (an id in locations.json).
+		[JsonPropertyName("place")] public string Place { get; set; } = string.Empty;
+	}
+
+	private class HomeFile
+	{
+		[JsonPropertyName("homes")] public List<Home> Homes { get; set; } = new();
+	}
+
+	public IReadOnlyDictionary<string, Home> Homes { get; private set; } =
+		new Dictionary<string, Home>(StringComparer.OrdinalIgnoreCase);
+
+	public KnowledgeStore WithHomes(IEnumerable<Home> homes)
+	{
+		Homes = homes.ToDictionary(h => h.Id, StringComparer.OrdinalIgnoreCase);
+		return this;
+	}
+
 	private class CaseFile
 	{
 		[JsonPropertyName("items")] public List<NpcMemory> Items { get; set; } = new();
@@ -103,8 +128,13 @@ public class KnowledgeStore
 			}
 		}
 
-		var store = new KnowledgeStore(districts, caseItems);
-		Console.WriteLine($"  Knowledge loaded. {districts.Count} district card(s), {store.Items.Count} shared item(s).");
+		var homes = new List<Home>();
+		var homesPath = Path.Combine(worldDir, "homes.json");
+		if (File.Exists(homesPath))
+			homes = JsonSerializer.Deserialize<HomeFile>(await File.ReadAllTextAsync(homesPath))?.Homes ?? new();
+
+		var store = new KnowledgeStore(districts, caseItems).WithHomes(homes);
+		Console.WriteLine($"  Knowledge loaded. {districts.Count} district card(s), {store.Items.Count} shared item(s), {homes.Count} home(s).");
 		return store;
 	}
 }

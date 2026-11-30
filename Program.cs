@@ -280,6 +280,7 @@ try
         KnowledgeTags = knowledgeTags,
         KnowledgeStore = knowledgeStore,
         LoreManifest = loreManifest,
+        PeopleTopics = await NPCRAGSystem.Knowledge.PeopleTopics.LoadAsync(Path.Combine(classifierPath, "people_topics.json")),
         LoreFiles = Directory.GetFiles(lorePath, "*.txt", SearchOption.AllDirectories).Select(Path.GetFileName).ToList()!
     });
 

@@ -111,7 +111,10 @@ public class RagPipeline
 		_knowledgeStore = config.KnowledgeStore;
 		_loreManifest = config.LoreManifest;
 		_loreFiles = config.LoreFiles;
+		_peopleTopics = config.PeopleTopics;
 	}
+
+	private readonly NPCRAGSystem.Knowledge.PeopleTopics _peopleTopics;
 
 	// The base world context carries only time/weather; enrich it with the current location so the
 	// NPC actually knows WHERE it is. Used everywhere a persona/prompt is built.
@@ -184,7 +187,7 @@ public class RagPipeline
 			? (Action<string>)(s => { Console.ForegroundColor = ConsoleColor.DarkGray; Console.WriteLine(s); Console.ResetColor(); })
 			: null;
 		// Knowledge gate: what this NPC may know and say this turn, decided in code.
-		var gate = await RunGateAsync(npc, plainEmbedding, memLog, RecentText(npc.Id, userQuery));
+		var gate = await RunGateAsync(npc, plainEmbedding, memLog, RecentText(npc.Id, userQuery), userQuery, mainTurn: true);
 
 		// Decided by code from the NPC's state and what was asked; stated in the prompt and
 		// enforced as a hard cut while streaming.
@@ -237,6 +240,7 @@ public class RagPipeline
 		// Fast, no LLM — must be in place before the next turn's prompt is built.
 		DetectAndInjectOrder(npcId, userQuery, _gameState.CurrentLocation);
 		_conversationTracker.AddConversationTurn(npcId, userQuery, response);
+		CheckReplyForMissingPeople(npc, response, DevLog);
 
 		// Capture the turn for fine-tuning. systemPrompt + userQuery → response is exactly
 		// the SFT pair; the state snapshot lets the set be filtered/balanced later. `turnIndex`
@@ -768,6 +772,54 @@ public class RagPipeline
 		userQuery + " " + string.Join(" ", _conversationTracker.GetConversationHistory(npcId).TakeLast(2)
 			.Select(t => t.PlayerMessage + " " + t.NpcResponse));
 
+	// ── People in the prompt ─────────────────────────────────────────────────
+	// Who each NPC had in play last turn (carried one more turn), and which kinds of tie were shown
+	// (for the reply check). Session-only.
+	private readonly Dictionary<string, IReadOnlySet<string>> _peopleLastTurn = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, HashSet<string>> _kindsShownLastTurn = new(StringComparer.OrdinalIgnoreCase);
+	// Dev builds show who came into the prompt and why, and any relation the reply invented.
+	private Action<string>? DevLog => _systemConfig.DevMode
+		? s => { Console.ForegroundColor = ConsoleColor.DarkGray; Console.WriteLine(s); Console.ResetColor(); }
+		: null;
+	private List<float[]>? _familyExampleEmbeddings;
+	private List<float[]>? _otherExampleEmbeddings;
+
+	// Is this line about family, by meaning? Closer to a family example question than to any other
+	// example, and at least PeopleMeaningAt similar. Reuses the line's retrieval embedding.
+	private async Task<bool> AsksAboutFamilyAsync(float[]? queryEmbedding)
+	{
+		if (queryEmbedding == null || _peopleTopics.GeneralExamples.Count == 0) return false;
+		_familyExampleEmbeddings ??= await EmbedAllAsync(_peopleTopics.GeneralExamples);
+		_otherExampleEmbeddings ??= await EmbedAllAsync(_peopleTopics.OtherExamples);
+		var family = _familyExampleEmbeddings.Max(e => VectorMath.CosineSimilarity(queryEmbedding, e));
+		var other = _otherExampleEmbeddings.Count == 0 ? 0f
+			: _otherExampleEmbeddings.Max(e => VectorMath.CosineSimilarity(queryEmbedding, e));
+		return family >= _systemConfig.Tuning.PeopleMeaningAt && family > other;
+	}
+
+	private async Task<List<float[]>> EmbedAllAsync(IEnumerable<string> texts)
+	{
+		var list = new List<float[]>();
+		foreach (var text in texts) list.Add(await _embeddingService.GetEmbeddingAsync(text, isDocument: true));
+		return list;
+	}
+
+	// After a reply: did the NPC talk about "my son", "my boss"… with no such tie in the prompt?
+	// That's either a miss by the people check or an invented relation. Logged, not corrected.
+	private void CheckReplyForMissingPeople(NpcState npc, string reply, Action<string>? log)
+	{
+		if (log == null) return;
+		var shown = _kindsShownLastTurn.GetValueOrDefault(npc.Id) ?? new HashSet<string>();
+		var held = npc.Relationships.SelectMany(RelationshipTypes.KindsOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+		foreach (var (word, kinds) in _peopleTopics.OwnTiesMentioned(reply))
+		{
+			if (kinds.Overlaps(shown)) continue;
+			log(kinds.Overlaps(held)
+				? $"[people] miss: reply says '{word}', but no such tie was in the prompt"
+				: $"[people] invented? reply says '{word}', and {npc.Name} has no such tie on record");
+		}
+	}
+
 	// ── Knowledge gate ───────────────────────────────────────────────────────
 	// Embeddings of shared knowledge items (district cards, the case), keyed by item id. Computed on
 	// first use and kept for the session; NPCs' own memories are "always" and need none.
@@ -776,15 +828,31 @@ public class RagPipeline
 	// Runs the gate for this NPC and turn. queryEmbedding = what the player just said; null when
 	// there's no line to be relevant to (openers, silence), so only always-on items are candidates.
 	private async Task<GateResult> RunGateAsync(NpcState npc, float[]? queryEmbedding, Action<string>? log = null,
-		string recentText = "")
+		string recentText = "", string playerLine = "", bool mainTurn = false)
 	{
-		// People in play: family always, others when talked about. Their notes join the gate.
-		var people = PeopleInLife.InPlay(npc, id => _npcRegistry.GetNpc(id), recentText);
-
 		var flags = new HashSet<string>(_playerState?.Flags ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
 		var t = _systemConfig.Tuning;
 		var ctx = new GateContext(npc, flags, npc.PlayerRelationship.TrustPlayer, PersonaBuilder.LooseLips(npc, t),
 			t.GuardedNearMargin, t.DoubtThreshold);
+
+		// People in play (docs/design/world_graph.md, section 5): nobody always; each comes in by
+		// name, a relation word, a family question by meaning, or carried over from last turn.
+		if (string.IsNullOrEmpty(recentText)) recentText = RecentText(npc.Id, "");
+		var signals = new PeopleInLife.Signals(recentText, playerLine,
+			await AsksAboutFamilyAsync(queryEmbedding),
+			_peopleLastTurn.TryGetValue(npc.Id, out var carried) ? carried : null);
+		var people = PeopleInLife.InPlay(npc, id => _npcRegistry.GetNpc(id), signals, _peopleTopics);
+		var ties = new PeopleInLife.TieContext(ctx.Trust, ctx.LooseLips, t.GuardedNearMargin,
+			t.TieGuardedTrust, t.TieSecretTrust, id => _knowledgeStore.Homes.GetValueOrDefault(id));
+		if (mainTurn)
+		{
+			// Carried for one more turn only: what a signal brought in this turn, not what was carried.
+			_peopleLastTurn[npc.Id] = people.Where(p => p.Why != PeopleInLife.Why.Carried)
+				.Select(p => p.Other.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+			_kindsShownLastTurn[npc.Id] = PeopleInLife.KindsShown(people, ties);
+			(log ?? DevLog)?.Invoke("[people] " + (people.Count == 0 ? "nobody" :
+				string.Join(", ", people.Select(p => $"{p.Other.Name} ({p.Why.ToString().ToLowerInvariant()}, {PeopleInLife.View(p.Rel, ties).ToString().ToLowerInvariant()})"))));
+		}
 
 		// Pre-filter: only shared items this NPC could know get embedded and ranked.
 		var inScope = _knowledgeStore.Items.Where(m => KnowledgeGate.InScope(m, npc)).ToList();
@@ -799,8 +867,8 @@ public class RagPipeline
 
 		var result = KnowledgeGate.Run(ctx, inScope, Relevance,
 			_systemConfig.KnowledgeRetrievedCap, _systemConfig.KnowledgeMinRelevance, _systemConfig.KnowledgeRevealMin,
-			PeopleInLife.Notes(people));
-		result.People = PeopleInLife.Render(people);
+			PeopleInLife.Notes(people, ties));
+		result.People = PeopleInLife.Render(npc, people, ties);
 
 		if (log != null)
 			foreach (var (item, outcome, reason) in result.Trace.Where(t => t.Outcome != GateOutcome.Known))

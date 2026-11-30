@@ -30,6 +30,10 @@ public sealed class GateResult
 	public List<NpcMemory> Doubted { get; } = new();
 	public List<NpcMemory> Hazy { get; } = new();
 
+	// Hidden from this player by trust, but with an authored cover line: what they say instead
+	// (docs/design/world_graph.md, section 6). Only the cover reaches the prompt.
+	public List<NpcMemory> Covers { get; } = new();
+
 	// The rendered [PEOPLE IN YOUR LIFE] lines for this turn (PeopleInLife).
 	public string People { get; set; } = "";
 	public List<NpcMemory> Reveals { get; } = new();
@@ -61,8 +65,13 @@ public static class KnowledgeGate
 	public static bool InScope(NpcMemory item, NpcState npc) => Scope(item, npc) != ScopeLevel.None;
 
 	// Steps 3–5 for one item that has already passed scope and relevance.
-	public static GateOutcome Evaluate(NpcMemory item, GateContext ctx, out string reason)
+	public static GateOutcome Evaluate(NpcMemory item, GateContext ctx, out string reason) =>
+		Evaluate(item, ctx, out reason, out _);
+
+	// hiddenByTrust: hidden only because the player isn't trusted enough (not for a missing flag).
+	public static GateOutcome Evaluate(NpcMemory item, GateContext ctx, out string reason, out bool hiddenByTrust)
 	{
+		hiddenByTrust = false;
 		// 3. Flags: every required clue/story beat must be held. Never partially visible.
 		var missing = (item.RequiresFlags ?? new()).Where(f => !ctx.PlayerFlags.Contains(f)).ToList();
 		if (missing.Count > 0)
@@ -81,6 +90,7 @@ public static class KnowledgeGate
 				{
 					// Secrets are never shown as "holding back": small models give those away.
 					reason = $"secret, trust {ctx.Trust:F2} < {item.TrustRequired:F2}";
+					hiddenByTrust = true;
 					return GateOutcome.Hidden;
 				}
 				break;
@@ -92,6 +102,7 @@ public static class KnowledgeGate
 				else
 				{
 					reason = $"guarded, trust {ctx.Trust:F2} < {item.TrustRequired:F2}";
+					hiddenByTrust = true;
 					return GateOutcome.Hidden;
 				}
 				break;
@@ -161,7 +172,7 @@ public static class KnowledgeGate
 
 		foreach (var item in candidates)
 		{
-			var outcome = Evaluate(item, ctx, out var reason);
+			var outcome = Evaluate(item, ctx, out var reason, out var byTrust);
 
 			// Half-knowledge: only something they'd say openly anyway surfaces, as a gist. A half-known
 			// guarded or secret item stays hidden (they can't hold back what they barely grasp), and
@@ -185,6 +196,9 @@ public static class KnowledgeGate
 				case GateOutcome.Guarded: result.Guarded.Add(item); break;
 				case GateOutcome.Doubted: result.Doubted.Add(item); break;
 				case GateOutcome.Hazy: result.Hazy.Add(item); break;
+				case GateOutcome.Hidden when byTrust && !hazy.Contains(item) && !string.IsNullOrWhiteSpace(item.Cover):
+					result.Covers.Add(item);
+					break;
 			}
 		}
 

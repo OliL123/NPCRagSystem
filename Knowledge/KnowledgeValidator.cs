@@ -84,7 +84,37 @@ public static class KnowledgeValidator
 
 			if (owner != null && RestatesPersona(item.Content, owner.PersonaBase))
 				warnings.Add($"{label}: mostly restates {owner.Name}'s persona (say each fact once).");
+
+			if (!string.IsNullOrWhiteSpace(item.Cover) && item.Disclosure == Disclosure.Public)
+				warnings.Add($"{label}: has a cover line but is public, so the cover is never used.");
 		}
+
+		// World graph: people (world_graph.md, sections 3 and 8)
+		var noPronouns = npcs.Where(n => n.Pronouns == null).ToList();
+		if (noPronouns.Count > 0)
+			warnings.Add($"{noPronouns.Count} NPC(s) have no pronouns, so they're written about as 'they': " +
+				string.Join(", ", noPronouns.Take(8).Select(n => n.Id)) + (noPronouns.Count > 8 ? ", …" : "") + ".");
+		foreach (var npc in npcs)
+		{
+			var who = $"{npc.Name} ({npc.Id})";
+			if (!PeopleInLife.Pronoun.IsValid(npc.Pronouns))
+				errors.Add($"{who}: pronouns '{npc.Pronouns}' isn't he, she or they.");
+			if (npc.Home != null)
+			{
+				if (!store.Homes.TryGetValue(npc.Home, out var home))
+					errors.Add($"{who}: home '{npc.Home}' isn't in homes.json.");
+				else if (!string.IsNullOrEmpty(npc.HomeDoor) && !string.Equals(npc.HomeDoor, home.Place, StringComparison.OrdinalIgnoreCase))
+					warnings.Add($"{who}: home_door '{npc.HomeDoor}' isn't where their home is ('{home.Place}').");
+			}
+			if (locationExists != null)
+				foreach (var place in (npc.WorksAt ?? new()).Where(p => !locationExists(p)))
+					errors.Add($"{who}: works_at '{place}' isn't in locations.json.");
+			if (!npc.Alive && (npc.Schedule.Count > 0 || !string.IsNullOrEmpty(npc.HomeDoor)))
+				warnings.Add($"{who} is dead but still has a schedule or a home_door.");
+		}
+		foreach (var home in store.Homes.Values)
+			if (locationExists != null && !locationExists(home.Place))
+				errors.Add($"homes.json ({home.Id}): place '{home.Place}' isn't in locations.json.");
 
 		// District cards
 		foreach (var d in store.Districts)
@@ -113,9 +143,22 @@ public static class KnowledgeValidator
 					errors.Add($"{npc.Name} → {other.Name}: unknown relationship type '{t}'.");
 				if (r.Warmth is < -1f or > 1f)
 					errors.Add($"{npc.Name} → {other.Name}: warmth {r.Warmth} is outside -1 to 1.");
+				if (r.Status is not (null or "current" or "former"))
+					errors.Add($"{npc.Name} → {other.Name}: status '{r.Status}' isn't current or former.");
+				if (!Disclosure.IsValid(r.DisclosureValue))
+					errors.Add($"{npc.Name} → {other.Name}: disclosure '{r.DisclosureValue}' isn't public, guarded or secret.");
+				if (r.TrustRequired is < 0f or > 1f)
+					errors.Add($"{npc.Name} → {other.Name}: trust_required {r.TrustRequired} is outside 0 to 1.");
+				if (!string.IsNullOrWhiteSpace(r.Cover) && r.Disclosure == Disclosure.Public)
+					warnings.Add($"{npc.Name} → {other.Name}: has a cover line but the tie is public, so it's never used.");
 
 				var back = other.Relationships.FirstOrDefault(x => x.NpcId.Equals(npc.Id, StringComparison.OrdinalIgnoreCase));
 				if (back == null) { oneWay++; continue; }
+
+				if (r.Disclosure != Disclosure.Public && back.Disclosure == Disclosure.Public && back.Types is { Count: > 0 })
+					warnings.Add($"{npc.Name} keeps {other.Name} {r.Disclosure}, but {other.Name}'s record tells anyone.");
+				if (r.IsFormer != back.IsFormer && r.Types is { Count: > 0 } && back.Types is { Count: > 0 })
+					warnings.Add($"{npc.Name} → {other.Name} is {(r.IsFormer ? "former" : "current")}, but the link back isn't.");
 
 				// Family and household pairs must agree both ways, once both sides have types.
 				foreach (var t in r.Types ?? new())

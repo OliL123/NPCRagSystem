@@ -303,6 +303,15 @@ public static class PersonaBuilder
 			foreach (var m in gate.Guarded) persona.Append(Line(m)).Append('\n');
 		}
 
+		// Hidden by trust, with an authored cover: the deflection is given, so the model has
+		// something true to the character to say instead of inventing details.
+		if (gate.Covers.Count > 0)
+		{
+			persona.Append("\n\n[IF THESE COME UP. There are things you won't tell this person. If one comes up, " +
+				"this is what you say instead, in your own words, and no more.]\n");
+			foreach (var m in gate.Covers) persona.Append("- ").Append(m.Cover!.Trim()).Append('\n');
+		}
+
 		if (gate.Doubted.Count > 0)
 		{
 			persona.Append("\n\n[WHAT YOU'RE NO LONGER SURE OF. You believed these, but the traveller has you " +

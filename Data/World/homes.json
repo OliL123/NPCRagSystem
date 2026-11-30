@@ -1,0 +1,20 @@
+{
+  "_comment": "Dwellings in the world graph (docs/design/world_graph.md, section 3). An NPC's 'home' names one; people with the same home live together. 'label' is how someone else would name it; 'place' is the location it's in. Not the same as home_door, which is where you knock.",
+  "homes": [
+    {
+      "id": "hevrath_house",
+      "label": "the Hevrath house in the Outer Ring",
+      "place": "antitheis_outer_ring"
+    },
+    {
+      "id": "house_corruthis",
+      "label": "House Corruthis in the Inner Ward",
+      "place": "antitheis_inner_ward"
+    },
+    {
+      "id": "carantis_house",
+      "label": "the house above Kira's studio on Tailor's Bridge",
+      "place": "tailors_bridge"
+    }
+  ]
+}

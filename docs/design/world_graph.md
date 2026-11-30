@@ -144,11 +144,15 @@ reply, code checks four cheap signals, none of which costs an extra model call:
 2. **Relation words:** a small authored list per kind: "family, kids, children, wife, missus,
    married, home, live with" for close ties; "boss, who do you work for" for `answers_to` and
    `employer`; "seeing anyone, sweetheart" for `lover`. A match brings in ties of that kind.
-3. **Meaning:** the player's line is already embedded for memory retrieval. Each tie is rendered
-   as a sentence ("Leni, your daughter, lives with you"), embedded once and cached, and compared
-   with it, along with one probe sentence per group ("a question about your family, your home or
-   who you live with"). Above a threshold, the tie comes in. This catches "anyone waiting for you
+3. **Meaning:** the player's line is already embedded for memory retrieval. It's compared with ten
+   example family questions and twelve example ordinary ones (in `Data/Classifier/people_topics.json`).
+   If it's closer to a family example than to any other, and at least 0.6 similar
+   (`DialogueTuning.PeopleMeaningAt`), public family comes in. This catches "anyone waiting for you
    at home?", which has no name or relation word in it.
+   Measured 2026-11-30 on questions not in the examples: 9 of 14 family questions by meaning alone,
+   12 of 14 with relation words, 0 false pulls on 16 ordinary questions. Matching each tie's own
+   sentence was tried first and rejected: "What do you think of the Inner Ward?" matched Rulvra's
+   line because it mentions the Inner Ward.
 4. **Continuity:** anyone in play last turn stays for one more, so "how old is she?" still has her.
 
 **Disclosure decides how easily a tie comes in** (decided 2026-11-30). Public ties come in on any

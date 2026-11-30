@@ -52,4 +52,13 @@ public class DialogueTuning
 	public float GuardedNearMargin { get; init; } = 0.15f;
 	// Certainty below this, after gaslighting doubt, makes an item "no longer sure of".
 	public float DoubtThreshold { get; init; } = 0.5f;
+
+	// ── People in the prompt (docs/design/world_graph.md, section 5) ──────────
+	// A line counts as being about family by meaning when it's at least this similar to a family
+	// example question, and closer to one than to any other example. Measured 2026-11-30 with
+	// nomic-embed-text: 9 of 14 unseen family questions, 0 of 16 other questions.
+	public float PeopleMeaningAt { get; init; } = 0.6f;
+	// Trust needed to be told a guarded or secret tie when the data gives no trust_required.
+	public float TieGuardedTrust { get; init; } = 0.4f;
+	public float TieSecretTrust { get; init; } = 0.85f;
 }

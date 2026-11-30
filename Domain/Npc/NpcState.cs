@@ -17,6 +17,31 @@ public class NpcState
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public int? Age { get; set; }
 
+	// ── World graph (docs/design/world_graph.md, section 3) ──────────────────────────
+	// "he", "she" or "they". Used wherever code writes about this person (the people block).
+	[JsonPropertyName("pronouns")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Pronouns { get; set; }
+
+	// False for someone who has died but still matters to others ("your late wife").
+	[JsonPropertyName("alive")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public bool? AliveValue { get; set; }
+
+	[JsonIgnore]
+	public bool Alive => AliveValue ?? true;
+
+	// The dwelling they live in (an id in homes.json). People who share a home live together.
+	// Not the same as home_door, which is where you knock.
+	[JsonPropertyName("home")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Home { get; set; }
+
+	// Where they work (location ids). Optional.
+	[JsonPropertyName("works_at")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public List<string>? WorksAt { get; set; }
+
 	[JsonPropertyName("persona_base")]
 	public string PersonaBase { get; set; } = string.Empty;
 

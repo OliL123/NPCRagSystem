@@ -51,6 +51,10 @@ public class RagPipelineConfig
 	// Who could know each lore file; retrieval only searches files the speaker is in scope for.
 	public NPCRAGSystem.Knowledge.LoreManifest LoreManifest { get; init; } =
 		NPCRAGSystem.Knowledge.LoreManifest.Empty;
+
+	// Relation words and example questions for deciding who comes into the prompt (people_topics.json).
+	public NPCRAGSystem.Knowledge.PeopleTopics PeopleTopics { get; init; } =
+		NPCRAGSystem.Knowledge.PeopleTopics.Empty;
 	// Lore file names on disk, so the validator can flag manifest entries for missing files.
 	public IReadOnlyCollection<string> LoreFiles { get; init; } = Array.Empty<string>();
 }

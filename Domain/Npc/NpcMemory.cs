@@ -111,4 +111,10 @@ public class NpcMemory
 	[JsonPropertyName("reveals_flag")]
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public string? RevealsFlag { get; set; }
+
+	// What the NPC says instead, when trust hides this from the player (world_graph.md, section 6).
+	// Authored by hand. Without it, a hidden item is simply absent and the model may fill the gap.
+	[JsonPropertyName("cover")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Cover { get; set; }
 }
