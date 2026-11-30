@@ -129,6 +129,9 @@ public class SystemConfig
 	// never finishes a sentence.
 	public int MaxReplyTokens { get; init; } = 220;
 
+	// Reply-length, rule-module and gate thresholds (see DialogueTuning for what each does).
+	public DialogueTuning Tuning { get; init; } = DialogueTuning.Default;
+
 	// ── Knowledge gate ────────────────────────────────────────────────────────
 	// How many relevance-ranked ("retrieved") knowledge items may compete for an NPC's prompt per
 	// turn, the minimum similarity to count as relevant, and the similarity at which a clue counts as

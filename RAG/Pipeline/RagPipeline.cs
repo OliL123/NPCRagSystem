@@ -188,7 +188,7 @@ public class RagPipeline
 
 		// Decided by code from the NPC's state and what was asked; stated in the prompt and
 		// enforced as a hard cut while streaming.
-		var maxSentences = PersonaBuilder.MaxSentences(npc, BuildWorld(), userQuery);
+		var maxSentences = PersonaBuilder.MaxSentences(npc, BuildWorld(), userQuery, _systemConfig.Tuning);
 
 		var dynamicPersona = PersonaBuilder.Build(
 			npc, _playerState?.Name, BuildWorld(), plainEmbedding, memoryEmbeddings, memLog, _playerState?.Appearance,
@@ -336,7 +336,7 @@ public class RagPipeline
 		PrintNpcPrefix(displayName ?? npc.Name);
 		var response = await GenerateResponseAsync(
 			systemPrompt, "[silence]", numKeep, withPacing: true, BuildTurnMessages(npc),
-			maxSentences: Math.Min(2, PersonaBuilder.MaxSentences(npc, BuildWorld())));
+			maxSentences: Math.Min(2, PersonaBuilder.MaxSentences(npc, BuildWorld(), tuning: _systemConfig.Tuning)));
 		Console.WriteLine();
 
 		// Low-fidelity memory — the NPC noticed the player went quiet
@@ -453,7 +453,7 @@ public class RagPipeline
 
 		// What just passed between them is supplied as chat turns (BuildHistoryMessages), so the
 		// reaction fits the moment rather than being a generic greeting.
-		var stateBlock = PersonaBuilder.BuildCurrentState(npc, BuildWorld());
+		var stateBlock = PersonaBuilder.BuildCurrentState(npc, BuildWorld(), _systemConfig.Tuning);
 		var stateSection = !string.IsNullOrEmpty(stateBlock) ? $"\n\n{stateBlock}" : "";
 
 		var systemPrompt =
@@ -506,7 +506,7 @@ public class RagPipeline
 			: "";
 
 		// Current state goes last for recency, as in the main prompt.
-		var stateBlock = PersonaBuilder.BuildCurrentState(npc, BuildWorld());
+		var stateBlock = PersonaBuilder.BuildCurrentState(npc, BuildWorld(), _systemConfig.Tuning);
 		var stateSection = !string.IsNullOrEmpty(stateBlock) ? $"\n\n{stateBlock}" : "";
 
 		return ($"{stablePrefix}{contextSection}{stateSection}", numKeep);
@@ -643,7 +643,7 @@ public class RagPipeline
 				You are {npc.Name}. {dynamicPersona}
 				"""
 			: $"""
-				{BuildRules(npc, maxSentences ?? PersonaBuilder.MaxSentences(npc, BuildWorld()), gate)}
+				{BuildRules(npc, maxSentences ?? PersonaBuilder.MaxSentences(npc, BuildWorld(), tuning: _systemConfig.Tuning), gate)}
 
 				You are {npc.Name}. {dynamicPersona}
 				""";
@@ -661,6 +661,7 @@ public class RagPipeline
 	private string BuildRules(NpcState npc, int maxSentences, GateResult? gate)
 	{
 		var r = npc.PlayerRelationship;
+		var tune = _systemConfig.Tuning;
 		var lines = new List<string>
 		{
 			$"- You are {npc.Name}. Speak only as yourself, in the first person, and write only your own reply: never the traveller's words or actions.",
@@ -677,13 +678,13 @@ public class RagPipeline
 		};
 
 		// Modules.
-		if (r.TrustPlayer < 0.4f)
+		if (r.TrustPlayer < tune.PrivacyRuleBelowTrust)
 			lines.Add("- With someone you don't know well, your private life (family troubles, money, fears, your past) stays your own. Your work and your day you talk about freely.");
 		if (PersonaBuilder.HasNeverMetPlayer(npc))
 			lines.Add("- You've never met this traveller. Don't act as if you know them.");
-		if (maxSentences <= 2)
+		if (maxSentences <= tune.QuietPermissionAtOrBelowSentences)
 			lines.Add("- You don't have to answer everything: a short refusal, a change of subject or trailing off (\"...\") is fine.");
-		if (r.PlayerErraticBehaviour >= 0.2f)
+		if (r.PlayerErraticBehaviour >= tune.NonsenseRuleAtErratic)
 			lines.Add("- If they say something that makes no sense in your world, treat it as nonsense and steer back.");
 		if (gate?.Reveals.Count > 0)
 			lines.Add("- They're asking about something you know and are willing to share (marked below). Tell them, in your own words.");
@@ -716,7 +717,7 @@ public class RagPipeline
 
 		// Current emotional/physical/relationship state goes LAST — recency makes small
 		// models actually act on it, instead of losing it in the middle of the prompt.
-		var stateBlock = PersonaBuilder.BuildCurrentState(npc, BuildWorld());
+		var stateBlock = PersonaBuilder.BuildCurrentState(npc, BuildWorld(), _systemConfig.Tuning);
 		var stateSection = !string.IsNullOrEmpty(stateBlock) ? $"\n\n{stateBlock}" : "";
 
 		// No retrieved lore → no Context section at all (an empty heading invites the model to
@@ -756,7 +757,7 @@ public class RagPipeline
 		msgs.Add(new ChatMessage("system",
 			$"[RIGHT NOW: it is {w.TimeLabel} ({w.Hour:D2}:{w.Minute:D2}) on {w.DayOfWeek}, {w.Season}; {w.Weather}. " +
 			"Stay anchored to this hour, and let how you feel right now (described above) drive your tone. " +
-			SentenceRule(maxSentences ?? PersonaBuilder.MaxSentences(npc, w)) + "]"));
+			SentenceRule(maxSentences ?? PersonaBuilder.MaxSentences(npc, w, tuning: _systemConfig.Tuning)) + "]"));
 		return msgs;
 	}
 
@@ -770,7 +771,9 @@ public class RagPipeline
 	private async Task<GateResult> RunGateAsync(NpcState npc, float[]? queryEmbedding, Action<string>? log = null)
 	{
 		var flags = new HashSet<string>(_playerState?.Flags ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
-		var ctx = new GateContext(npc, flags, npc.PlayerRelationship.TrustPlayer, PersonaBuilder.LooseLips(npc));
+		var t = _systemConfig.Tuning;
+		var ctx = new GateContext(npc, flags, npc.PlayerRelationship.TrustPlayer, PersonaBuilder.LooseLips(npc, t),
+			t.GuardedNearMargin, t.DoubtThreshold);
 
 		// Pre-filter: only shared items this NPC could know get embedded and ranked.
 		var inScope = _knowledgeStore.Items.Where(m => KnowledgeGate.InScope(m, npc)).ToList();
@@ -989,7 +992,7 @@ public class RagPipeline
 
 		var dynamicPersona = PersonaBuilder.Build(npc, _playerState?.Name, BuildWorld(), playerAppearance: _playerState?.Appearance,
 			knowledge: await RunGateAsync(npc, null), standing: _knowledgeTags.StandingFor(npc));
-		var stateBlock = PersonaBuilder.BuildCurrentState(npc, BuildWorld());
+		var stateBlock = PersonaBuilder.BuildCurrentState(npc, BuildWorld(), _systemConfig.Tuning);
 		var stateSection = !string.IsNullOrEmpty(stateBlock) ? $"\n\n{stateBlock}" : "";
 		var systemPrompt =
 			$"You are {npc.Name}. {dynamicPersona}\n\n" +

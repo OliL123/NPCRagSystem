@@ -16,7 +16,9 @@ public sealed record GateContext(
 	NpcState Npc,
 	IReadOnlySet<string> PlayerFlags,
 	float Trust,
-	bool LooseLips);
+	bool LooseLips,
+	float NearMargin = 0.15f,      // DialogueTuning.GuardedNearMargin
+	float DoubtThreshold = 0.5f);  // DialogueTuning.DoubtThreshold
 
 // The gate's verdict for one turn. Known/Guarded/Doubted go to the prompt; Reveals are Known
 // items whose reveals_flag the player gains this turn (a clue found).
@@ -38,12 +40,6 @@ public sealed class GateResult
 //   1 scope  2 relevance  3 flags  4 disclosure  5 doubt
 public static class KnowledgeGate
 {
-	// Guarded items within this much of trust_required show as "holding back" instead of hidden.
-	public const float NearMargin = 0.15f;
-
-	// Effective certainty below this, after gaslighting doubt, makes an item Doubted.
-	public const float DoubtThreshold = 0.5f;
-
 	// Could this NPC know this shared item at all? An NPC's own world_memories are always in
 	// scope for them; this is for items outside their record.
 	public static bool InScope(NpcMemory item, NpcState npc)
@@ -80,7 +76,7 @@ public static class KnowledgeGate
 
 			case Disclosure.Guarded:
 				if (ctx.Trust >= item.TrustRequired) { outcome = GateOutcome.Known; reason = "guarded, trusted"; }
-				else if (ctx.Trust >= item.TrustRequired - NearMargin) { outcome = GateOutcome.Guarded; reason = "guarded, trust just short"; }
+				else if (ctx.Trust >= item.TrustRequired - ctx.NearMargin) { outcome = GateOutcome.Guarded; reason = "guarded, trust just short"; }
 				else if (ctx.LooseLips) { outcome = GateOutcome.Guarded; reason = "guarded, loose lips"; }
 				else
 				{
@@ -96,7 +92,7 @@ public static class KnowledgeGate
 		}
 
 		// 5. Doubt: gaslighting has worn the certainty down.
-		if (item.Doubt > 0f && item.Certainty - item.Doubt < DoubtThreshold)
+		if (item.Doubt > 0f && item.Certainty - item.Doubt < ctx.DoubtThreshold)
 		{
 			reason += ", doubted";
 			return GateOutcome.Doubted;

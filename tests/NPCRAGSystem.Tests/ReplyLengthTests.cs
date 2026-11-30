@@ -52,5 +52,31 @@ public static class ReplyLengthTests
 			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.PhysicalState.Exhaustion = 0.9f), playerLine: "Tell me about your family."), 1));
 		T.Run("invited, but wary: still 2", () =>
 			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.EmotionalState.Suspicion = 0.7f), playerLine: "Tell me about your family."), 2));
+
+		T.Run("drunk: rambles past ordinary (5)", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.PhysicalState.Intoxication = 0.65f)), 5));
+		T.Run("very drunk: rambles more (6)", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.PhysicalState.Intoxication = 0.85f)), 6));
+		T.Run("drunk and exhausted: exhaustion wins (1)", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => { n.PhysicalState.Intoxication = 0.85f; n.PhysicalState.Exhaustion = 0.9f; })), 1));
+		T.Run("hungry: short and impatient (2)", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.PhysicalState.Hunger = 0.7f)), 2));
+		T.Run("a little tired: slightly shorter (3)", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.PhysicalState.Exhaustion = 0.45f)), 3));
+		T.Run("a little unwell: slightly shorter (3)", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.PhysicalState.Illness = 0.45f)), 3));
+
+		T.Run("config: changing a threshold changes the result", () =>
+		{
+			var strict = new NPCRAGSystem.Configuration.DialogueTuning { OrdinaryMaxSentences = 3, InvitedMaxSentences = 5 };
+			T.Eq(PersonaBuilder.MaxSentences(Npc(), playerLine: "Morning.", tuning: strict), 3, "ordinary");
+			T.Eq(PersonaBuilder.MaxSentences(Npc(), playerLine: "Tell me about it.", tuning: strict), 5, "invited");
+		});
+		T.Run("config: loose-lips threshold is tunable", () =>
+		{
+			var npc = Npc(n => n.PhysicalState.Intoxication = 0.5f);
+			T.True(!PersonaBuilder.LooseLips(npc), "default 0.6 shouldn't fire at 0.5");
+			T.True(PersonaBuilder.LooseLips(npc, new NPCRAGSystem.Configuration.DialogueTuning { LooseLipsAt = 0.4f }), "0.4 should fire");
+		});
 	}
 }

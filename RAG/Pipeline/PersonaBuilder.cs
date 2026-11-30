@@ -1,5 +1,6 @@
-﻿using System.Text;
+using System.Text;
 using NPCRAGSystem.RAG.Retrieval;
+using NPCRAGSystem.Configuration;
 using NPCRAGSystem.Domain;
 using NPCRAGSystem.Domain.Npc;
 using NPCRAGSystem.Knowledge;
@@ -295,19 +296,27 @@ public static class PersonaBuilder
 
 	// Used when the caller didn't run the gate (no query, no player flags): the NPC's own
 	// always-on memories only, judged on current trust and mood. Anything needing a flag stays hidden.
-	public static GateResult DefaultGate(NpcState npc) =>
-		KnowledgeGate.Run(
-			new GateContext(npc, new HashSet<string>(), npc.PlayerRelationship.TrustPlayer, LooseLips(npc)),
+	public static GateResult DefaultGate(NpcState npc, DialogueTuning? tuning = null)
+	{
+		var t = tuning ?? DialogueTuning.Default;
+		return KnowledgeGate.Run(
+			new GateContext(npc, new HashSet<string>(), npc.PlayerRelationship.TrustPlayer, LooseLips(npc, t),
+				t.GuardedNearMargin, t.DoubtThreshold),
 			Array.Empty<NpcMemory>(),
 			_ => null);
+	}
 
-	// Heightened states loosen the tongue: anger, anxiety, fear, grief or drink at 0.6+.
-	public static bool LooseLips(NpcState npc)
+	// The strongest of the states that loosen the tongue: anger, anxiety, fear, grief, drink.
+	private static float LooseLipsLevel(NpcState npc)
 	{
 		var e = npc.EmotionalState;
 		var p = npc.PhysicalState;
-		return new[] { e.Anger, e.Anxiety, e.Fear, e.Grief, p.Intoxication }.Max() >= 0.6f;
+		return new[] { e.Anger, e.Anxiety, e.Fear, e.Grief, p.Intoxication }.Max();
 	}
+
+	// Heightened states loosen the tongue (DialogueTuning.LooseLipsAt).
+	public static bool LooseLips(NpcState npc, DialogueTuning? tuning = null) =>
+		LooseLipsLevel(npc) >= (tuning ?? DialogueTuning.Default).LooseLipsAt;
 
 	// The one rule every prompt needs, for the short special-case prompts (opener, silence, name
 	// reveal) that don't get the full situational rule set.
@@ -324,8 +333,9 @@ public static class PersonaBuilder
 	// prompt. Recency + a strong header make small models actually act on it, instead
 	// of letting it wash out in the middle of a long persona. Returns "" when the NPC
 	// is at a flat baseline with nothing worth saying.
-	public static string BuildCurrentState(NpcState npc, WorldContext? world = null)
+	public static string BuildCurrentState(NpcState npc, WorldContext? world = null, DialogueTuning? tuning = null)
 	{
+		var looseLipsAt = (tuning ?? DialogueTuning.Default).LooseLipsAt;
 		var e = npc.EmotionalState;
 		var p = npc.PhysicalState;
 		var r = npc.PlayerRelationship;
@@ -375,9 +385,7 @@ public static class PersonaBuilder
 
 		// Heightened states loosen the tongue — anger/anxiety/fear/grief or drink make an
 		// NPC liable to say something they'd normally keep to themselves.
-		var looseLips = MathF.Max(
-			MathF.Max(MathF.Max(e.Anger, e.Anxiety), MathF.Max(e.Fear, e.Grief)),
-			p.Intoxication);
+		var looseLips = LooseLipsLevel(npc);
 
 		// Busy disposition — if the NPC's current schedule block marks them mid-task, they should
 		// not drop everything to chat. NOT a hard gate: a genuinely quick question gets a quick
@@ -393,7 +401,7 @@ public static class PersonaBuilder
 				+ "what they say is urgent or important, or comes from someone you already trust";
 		}
 
-		if (items.Count == 0 && looseLips < 0.6f && busyLine == null)
+		if (items.Count == 0 && looseLips < looseLipsAt && busyLine == null)
 			return string.Empty;
 
 		// Strongest-standout first, so the model leads on what actually changed.
@@ -405,7 +413,7 @@ public static class PersonaBuilder
 		if (busyLine != null) sb.Append($"\n- {busyLine}.");
 		foreach (var (text, _) in ranked)
 			sb.Append($"\n- {text}.");
-		if (looseLips >= 0.6f)
+		if (looseLips >= looseLipsAt)
 			sb.Append("\n- Your usual discretion is slipping — you may let something slip that you would normally keep to yourself.");
 
 		return sb.ToString();
@@ -415,9 +423,11 @@ public static class PersonaBuilder
 	// The most sentences this NPC may say this turn, decided by code from their state rather
 	// than left to the model (which underplays tiredness and anger, and lets replies snowball).
 	// Enforced as a hard cut while streaming; also stated in the prompt so the model aims for it.
-	public static int MaxSentences(NpcState npc, WorldContext? world = null, string? playerLine = null)
+	public static int MaxSentences(NpcState npc, WorldContext? world = null, string? playerLine = null,
+		DialogueTuning? tuning = null)
 	{
-		if (npc.Nonverbal) return 2;
+		var t = tuning ?? DialogueTuning.Default;
+		if (npc.Nonverbal) return t.NonverbalMaxSentences;
 
 		var e = npc.EmotionalState;
 		var p = npc.PhysicalState;
@@ -426,17 +436,27 @@ public static class PersonaBuilder
 		// Strongest state that makes someone say as little as possible.
 		var overwhelm = new[] { p.Exhaustion, e.Anger, e.Grief, e.Fear, p.Pain, p.Illness, e.Disgust }.Max();
 
-		if (overwhelm >= 0.8f) return 1;                         // exhausted, furious, terrified…
-		if (CurrentActivity(npc, world) != null) return 2;       // mid-task
-		if (overwhelm >= 0.6f || e.Suspicion >= 0.6f || e.Anxiety >= 0.8f
-			|| r.PlayerErraticBehaviour >= 0.6f) return 2;      // wary, on edge
+		if (overwhelm >= t.OverwhelmedAt) return t.OverwhelmedMaxSentences;     // exhausted, furious, terrified…
+		if (CurrentActivity(npc, world) != null) return t.OnEdgeMaxSentences;  // mid-task
+		if (overwhelm >= t.StrainedAt || e.Suspicion >= t.WaryAt || e.Anxiety >= t.AnxiousAt
+			|| r.PlayerErraticBehaviour >= t.ErraticPlayerAt || p.Hunger >= t.HungryAt)
+			return t.OnEdgeMaxSentences;                                       // wary, on edge, hungry
 
 		// Good dialogue is mostly short lines and the occasional speech. A real invitation to tell
 		// something, or one of their passions coming up, earns room for one. (The history trim keeps
 		// this from snowballing: a long reply in history is what made every reply grow before.)
 		if (playerLine != null && (InvitesTelling(playerLine) || MentionsPassion(npc, playerLine)))
-			return 8;
-		return 4;                                               // ordinary exchange
+			return t.InvitedMaxSentences;
+
+		// Drink loosens the tongue: a drunk rambles past what they'd normally say.
+		if (p.Intoxication >= t.VeryDrunkAt) return t.VeryDrunkMaxSentences;
+		if (p.Intoxication >= t.DrunkAt) return t.DrunkMaxSentences;
+
+		// Tired, sore, unwell or peckish at a low level: a little shorter than usual.
+		if (new[] { p.Exhaustion, p.Pain, p.Illness, p.Hunger }.Max() >= t.MildlyWornAt)
+			return t.MildlyWornMaxSentences;
+
+		return t.OrdinaryMaxSentences;
 	}
 
 	// "Tell me about…", "what happened…", "why…": the player is asking to be told something.
