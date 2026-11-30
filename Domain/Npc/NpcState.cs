@@ -42,6 +42,33 @@ public class NpcState
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public List<string>? WorksAt { get; set; }
 
+	// Where they live, in words, for someone with no home record: mainly offstage people
+	// ("on a farm near Lathvel, far from the city"). Starts with a preposition.
+	[JsonPropertyName("lives")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Lives { get; set; }
+
+	// Who they are, as others would put it, as a noun phrase: "the keeper of the Sleeping Hound",
+	// "a retired weaver". Used for public faces and offstage people.
+	[JsonPropertyName("about")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? About { get; set; }
+
+	// A public face (innkeeper, gate guard, hawker): people who share a district with them know who
+	// they are and their routine without any personal tie (docs/design/world_graph.md, section 5b).
+	[JsonPropertyName("public_face")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public bool? PublicFace { get; set; }
+
+	// Who knows this public face, as knowledge tags. Unset = anyone sharing one of their district tags.
+	[JsonPropertyName("public_face_known_by")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public List<string>? PublicFaceKnownBy { get; set; }
+
+	// Someone who exists only in others' lives (offstage_people.json): never placed in the world.
+	[JsonIgnore]
+	public bool Offstage { get; set; }
+
 	[JsonPropertyName("persona_base")]
 	public string PersonaBase { get; set; } = string.Empty;
 

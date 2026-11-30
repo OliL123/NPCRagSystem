@@ -54,6 +54,33 @@ public class KnowledgeStore
 		return this;
 	}
 
+	// People who exist only in others' lives (Data/World/offstage_people.json): a grandmother in
+	// Lathvel, a dead father. Referenced from relationships by id like any NPC, never placed in the
+	// world, so the player can't reach them and they need no full record.
+	public IReadOnlyDictionary<string, NpcState> Offstage { get; private set; } =
+		new Dictionary<string, NpcState>(StringComparer.OrdinalIgnoreCase);
+
+	public KnowledgeStore WithOffstage(IEnumerable<NpcState> people)
+	{
+		foreach (var p in people) p.Offstage = true;
+		Offstage = people.ToDictionary(p => p.Id, StringComparer.OrdinalIgnoreCase);
+		return this;
+	}
+
+	// Who knows whose whereabouts (Data/World/familiarity.json).
+	public Familiarity Familiarity { get; private set; } = new();
+
+	public KnowledgeStore WithFamiliarity(Familiarity f)
+	{
+		Familiarity = f;
+		return this;
+	}
+
+	private class OffstageFile
+	{
+		[JsonPropertyName("people")] public List<NpcState> People { get; set; } = new();
+	}
+
 	private class CaseFile
 	{
 		[JsonPropertyName("items")] public List<NpcMemory> Items { get; set; } = new();
@@ -133,8 +160,17 @@ public class KnowledgeStore
 		if (File.Exists(homesPath))
 			homes = JsonSerializer.Deserialize<HomeFile>(await File.ReadAllTextAsync(homesPath))?.Homes ?? new();
 
-		var store = new KnowledgeStore(districts, caseItems).WithHomes(homes);
-		Console.WriteLine($"  Knowledge loaded. {districts.Count} district card(s), {store.Items.Count} shared item(s), {homes.Count} home(s).");
+		var offstage = new List<NpcState>();
+		var offstagePath = Path.Combine(worldDir, "offstage_people.json");
+		if (File.Exists(offstagePath))
+			offstage = JsonSerializer.Deserialize<OffstageFile>(await File.ReadAllTextAsync(offstagePath))?.People ?? new();
+
+		var store = new KnowledgeStore(districts, caseItems)
+			.WithHomes(homes)
+			.WithOffstage(offstage)
+			.WithFamiliarity(await Familiarity.LoadAsync(Path.Combine(worldDir, "familiarity.json")));
+		Console.WriteLine($"  Knowledge loaded. {districts.Count} district card(s), {store.Items.Count} shared item(s), " +
+			$"{homes.Count} home(s), {offstage.Count} offstage people.");
 		return store;
 	}
 }

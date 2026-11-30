@@ -68,6 +68,12 @@ public class NpcRelationship
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public float? TrustRequired { get; set; }
 
+	// How much this NPC knows of where the other person is: "none", "routine" (their usual habits)
+	// or "live" (where they are right now). Unset = familiarity.json's default for the tie's kind.
+	[JsonPropertyName("whereabouts")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Whereabouts { get; set; }
+
 	// What they say instead when trust hides the tie. Authored by hand.
 	[JsonPropertyName("cover")]
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

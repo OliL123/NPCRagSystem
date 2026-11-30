@@ -1,0 +1,33 @@
+{
+  "_comment": "Who knows where someone can be found (docs/design/world_graph.md, section 5b). 'live' = where they are right now and until when; 'routine' = their usual habits from their schedule, not today (so a friend can be honestly wrong if the routine breaks); 'none' = nothing. by_kind gives a depth per kind of tie (spouse, child, friend… as in RelationshipTypes); a person with several ties gets the deepest. same_home applies to anyone living in the same home; public_face to public faces they know of. A single relationship can override all of this with its own \"whereabouts\": \"none\" | \"routine\" | \"live\". Dead and offstage people never have whereabouts.",
+  "whereabouts": {
+    "default": "none",
+    "same_home": "live",
+    "public_face": "routine",
+    "by_kind": {
+      "spouse": "live",
+      "partner": "live",
+      "lover": "routine",
+      "household": "live",
+      "parent": "routine",
+      "child": "routine",
+      "sibling": "routine",
+      "kin": "none",
+      "friend": "routine",
+      "colleague": "routine",
+      "employer": "routine",
+      "employee": "routine",
+      "answers_to": "routine",
+      "mentor": "routine",
+      "student": "routine",
+      "patron": "none",
+      "protégé": "none",
+      "regular": "routine",
+      "neighbour": "routine",
+      "rival": "routine",
+      "enemy": "none",
+      "contact": "none",
+      "client": "none"
+    }
+  }
+}

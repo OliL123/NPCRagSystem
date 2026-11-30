@@ -15,6 +15,9 @@ LevelTests.All();
 Console.WriteLine("\nPeople in your life");
 PeopleTests.All();
 
+Console.WriteLine("\nWhereabouts, public faces, offstage people");
+WhereaboutsTests.All();
+
 Console.WriteLine("\nPrompt contents");
 PromptTests.All();
 

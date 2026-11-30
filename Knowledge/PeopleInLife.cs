@@ -13,7 +13,9 @@ public static class PeopleInLife
 	// Why someone is in the prompt this turn.
 	public enum Why { Named, Aimed, General, Carried }
 
-	public sealed record Person(NpcRelationship Rel, NpcState Other, Why Why);
+	// PublicFace: the NPC knows of them as a public face (an innkeeper, a gate guard). A public face
+	// with no personal tie has a bare relationship with no types.
+	public sealed record Person(NpcRelationship Rel, NpcState Other, Why Why, bool PublicFace = false);
 
 	// What this turn gives us to decide with.
 	//   RecentText  — the player's line plus the last two exchanges (for names)
@@ -26,7 +28,40 @@ public static class PeopleInLife
 		bool GeneralByMeaning = false,
 		IReadOnlySet<string>? Carried = null);
 
-	public static List<Person> InPlay(NpcState npc, Func<string, NpcState?> lookup, Signals s, PeopleTopics topics)
+	// publicFaces: the public faces this NPC knows of (KnowsOf), brought in when named.
+	public static List<Person> InPlay(NpcState npc, Func<string, NpcState?> lookup, Signals s, PeopleTopics topics,
+		IEnumerable<NpcState>? publicFaces = null)
+	{
+		var faces = (publicFaces ?? Enumerable.Empty<NpcState>())
+			.Where(f => !f.Id.Equals(npc.Id, StringComparison.OrdinalIgnoreCase))
+			.ToDictionary(f => f.Id, StringComparer.OrdinalIgnoreCase);
+		var result = InPlayTies(npc, lookup, s, topics)
+			.Select(p => faces.ContainsKey(p.Other.Id) ? p with { PublicFace = true } : p)
+			.ToList();
+		var have = result.Select(p => p.Other.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+		foreach (var face in faces.Values.Where(f => !have.Contains(f.Id)))
+		{
+			Why? why = Mentioned(face, s.RecentText) ? Why.Named
+				: s.Carried?.Contains(face.Id) == true ? Why.Carried
+				: null;
+			if (why != null) result.Add(new Person(new NpcRelationship { NpcId = face.Id }, face, why.Value, PublicFace: true));
+		}
+		return result;
+	}
+
+	// Does this NPC know of that public face? Anyone holding one of the face's public_face_known_by
+	// tags, or by default one of the face's own district tags.
+	public static bool KnowsOf(NpcState self, NpcState face)
+	{
+		if (face.PublicFace != true || face.Offstage) return false;
+		var by = face.PublicFaceKnownBy is { Count: > 0 }
+			? face.PublicFaceKnownBy
+			: face.KnowledgeTags.Where(t => t.StartsWith("district:", StringComparison.OrdinalIgnoreCase)).ToList();
+		var mine = self.EffectiveTags();
+		return by.Any(mine.Contains);
+	}
+
+	private static List<Person> InPlayTies(NpcState npc, Func<string, NpcState?> lookup, Signals s, PeopleTopics topics)
 	{
 		var aimed = topics.AimedKinds(s.PlayerLine);
 		var general = s.GeneralByMeaning || topics.AsksGenerally(s.PlayerLine);
@@ -71,7 +106,9 @@ public static class PeopleInLife
 		float NearMargin = 0.15f,
 		float GuardedTrust = 0.4f,
 		float SecretTrust = 0.85f,
-		Func<string, KnowledgeStore.Home?>? Home = null);
+		Func<string, KnowledgeStore.Home?>? Home = null,
+		// Where this person can be found, at the depth the NPC knows (Familiarity + Whereabouts).
+		Func<Person, string?>? WhereaboutsOf = null);
 
 	public static TieView View(NpcRelationship r, TieContext c)
 	{
@@ -145,8 +182,14 @@ public static class PeopleInLife
 				       $"You'd rather not tell this person what {pro.Subject} {pro.Be} to you yet.";
 
 			default:
+				var parts = new List<string> { $"- {Who(other, r)}, {Describe(r, other, p.PublicFace)}." };
 				var where = Where(self, r, other, c);
-				return $"- {Who(other, r)}, {Describe(r, other)}.{(where.Length > 0 ? " " + where : "")} {Feeling(r, other)}";
+				if (where.Length > 0) parts.Add(where);
+				// A public face you've no tie with: no feelings to report.
+				if (r.Types is { Count: > 0 }) parts.Add(Feeling(r, other));
+				var found = c.WhereaboutsOf?.Invoke(p);
+				if (!string.IsNullOrWhiteSpace(found)) parts.Add(found);
+				return string.Join(" ", parts.Where(x => x.Length > 0));
 		}
 	}
 
@@ -157,9 +200,11 @@ public static class PeopleInLife
 	private static string Who(NpcState other, NpcRelationship r) =>
 		RelationshipTypes.IsClose(r) && other.Age is > 0 && other.Alive ? $"{other.Name} ({other.Age})" : other.Name;
 
-	private static string Describe(NpcRelationship r, NpcState other)
+	private static string Describe(NpcRelationship r, NpcState other, bool publicFace = false)
 	{
-		if (r.Types is not { Count: > 0 }) return "someone you know";
+		var about = string.IsNullOrWhiteSpace(other.About) ? "" : other.About.Trim();
+		if (r.Types is not { Count: > 0 })
+			return about.Length > 0 ? about : publicFace ? "someone everyone round here knows" : "someone you know";
 		var prefix = !other.Alive ? "late " : r.IsFormer ? "former " : "";
 		var parts = r.Types.Select(t => t.ToLowerInvariant() switch
 		{
@@ -172,7 +217,7 @@ public static class PeopleInLife
 			"protege" => $"your {prefix}protégé",
 			var w => $"your {prefix}{w}",
 		});
-		return string.Join(" and ", parts);
+		return string.Join(" and ", parts) + (about.Length > 0 ? $", {about}" : "");
 	}
 
 	// Where a close relation lives, from the graph: with you, or at their home.
@@ -181,7 +226,8 @@ public static class PeopleInLife
 		if (!RelationshipTypes.IsClose(r)) return "";
 		var pro = Pronoun.Of(other);
 		if (!other.Alive) return $"{pro.SubjectCap} {pro.Has} died.";
-		if (string.IsNullOrEmpty(other.Home)) return "";
+		if (string.IsNullOrEmpty(other.Home))
+			return string.IsNullOrWhiteSpace(other.Lives) ? "" : $"{pro.SubjectCap} {pro.Live} {other.Lives.Trim().TrimEnd('.')}.";
 		if (SharesHome(self, other))
 			return $"{pro.SubjectCap} {pro.Live} with you.";
 		var home = c.Home?.Invoke(other.Home);

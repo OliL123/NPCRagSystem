@@ -773,6 +773,14 @@ public class RagPipeline
 			.Select(t => t.PlayerMessage + " " + t.NpcResponse));
 
 	// ── People in the prompt ─────────────────────────────────────────────────
+	// A location's name as it reads mid-sentence ("at the Sleeping Hound").
+	private string? PlaceName(string id)
+	{
+		var name = _locationRegistry.GetLocation(id)?.Name;
+		if (string.IsNullOrWhiteSpace(name)) return null;
+		return name.StartsWith("The ", StringComparison.Ordinal) ? "the" + name[3..] : name;
+	}
+
 	// Who each NPC had in play last turn (carried one more turn), and which kinds of tie were shown
 	// (for the reply check). Session-only.
 	private readonly Dictionary<string, IReadOnlySet<string>> _peopleLastTurn = new(StringComparer.OrdinalIgnoreCase);
@@ -841,9 +849,14 @@ public class RagPipeline
 		var signals = new PeopleInLife.Signals(recentText, playerLine,
 			await AsksAboutFamilyAsync(queryEmbedding),
 			_peopleLastTurn.TryGetValue(npc.Id, out var carried) ? carried : null);
-		var people = PeopleInLife.InPlay(npc, id => _npcRegistry.GetNpc(id), signals, _peopleTopics);
+		var faces = _npcRegistry.GetAllNpcs().Where(f => PeopleInLife.KnowsOf(npc, f));
+		var people = PeopleInLife.InPlay(npc,
+			id => _npcRegistry.GetNpc(id) ?? _knowledgeStore.Offstage.GetValueOrDefault(id),
+			signals, _peopleTopics, faces);
 		var ties = new PeopleInLife.TieContext(ctx.Trust, ctx.LooseLips, t.GuardedNearMargin,
-			t.TieGuardedTrust, t.TieSecretTrust, id => _knowledgeStore.Homes.GetValueOrDefault(id));
+			t.TieGuardedTrust, t.TieSecretTrust, id => _knowledgeStore.Homes.GetValueOrDefault(id),
+			p => Whereabouts.Describe(_knowledgeStore.Familiarity.DepthFor(npc, p.Rel, p.Other, p.PublicFace),
+				p.Other, _gameState.CurrentHour, _gameState.CurrentDay, PlaceName));
 		if (mainTurn)
 		{
 			// Carried for one more turn only: what a signal brought in this turn, not what was carried.

@@ -112,6 +112,37 @@ public static class KnowledgeValidator
 			if (!npc.Alive && (npc.Schedule.Count > 0 || !string.IsNullOrEmpty(npc.HomeDoor)))
 				warnings.Add($"{who} is dead but still has a schedule or a home_door.");
 		}
+		// Public faces
+		foreach (var face in npcs.Where(n => n.PublicFace == true))
+		{
+			if (string.IsNullOrWhiteSpace(face.About))
+				warnings.Add($"{face.Name} ({face.Id}) is a public face with no 'about', so others only know them as 'someone everyone round here knows'.");
+			foreach (var tag in (face.PublicFaceKnownBy ?? new()).Where(tg => !TagOk(tg)))
+				errors.Add($"{face.Name} ({face.Id}): unknown tag '{tag}' in public_face_known_by.");
+		}
+
+		// Offstage people
+		foreach (var o in store.Offstage.Values)
+		{
+			var who = $"offstage_people.json ({o.Id})";
+			if (npcIds.Contains(o.Id)) errors.Add($"{who}: id is also an NPC's.");
+			if (!PeopleInLife.Pronoun.IsValid(o.Pronouns)) errors.Add($"{who}: pronouns '{o.Pronouns}' isn't he, she or they.");
+			if (o.Pronouns == null) warnings.Add($"{who}: no pronouns, so written about as 'they'.");
+			if (o.Alive && string.IsNullOrWhiteSpace(o.Lives))
+				warnings.Add($"{who}: no 'lives', so nobody can say where {o.Name} is.");
+		}
+
+		// Familiarity (who knows whose whereabouts)
+		var fam = store.Familiarity;
+		foreach (var (label, value) in new[] { ("default", fam.Default), ("same_home", fam.SameHome), ("public_face", fam.PublicFace) })
+			if (!Familiarity.IsValid(value)) errors.Add($"familiarity.json: {label} '{value}' isn't none, routine or live.");
+		var knownKinds = RelationshipTypes.AllWords.Select(RelationshipTypes.KindOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+		foreach (var (kind, value) in fam.ByKind)
+		{
+			if (!knownKinds.Contains(kind)) errors.Add($"familiarity.json: '{kind}' isn't a kind of tie.");
+			if (!Familiarity.IsValid(value)) errors.Add($"familiarity.json: {kind} '{value}' isn't none, routine or live.");
+		}
+
 		foreach (var home in store.Homes.Values)
 			if (locationExists != null && !locationExists(home.Place))
 				errors.Add($"homes.json ({home.Id}): place '{home.Place}' isn't in locations.json.");
@@ -130,6 +161,7 @@ public static class KnowledgeValidator
 
 		// Relationships (spec section 12c)
 		var byId = npcs.ToDictionary(n => n.Id, StringComparer.OrdinalIgnoreCase);
+		foreach (var o in store.Offstage.Values) byId.TryAdd(o.Id, o);
 		var oneWay = 0;
 		foreach (var npc in npcs)
 			foreach (var r in npc.Relationships)
@@ -147,11 +179,14 @@ public static class KnowledgeValidator
 					errors.Add($"{npc.Name} → {other.Name}: status '{r.Status}' isn't current or former.");
 				if (!Disclosure.IsValid(r.DisclosureValue))
 					errors.Add($"{npc.Name} → {other.Name}: disclosure '{r.DisclosureValue}' isn't public, guarded or secret.");
+				if (!Familiarity.IsValid(r.Whereabouts))
+					errors.Add($"{npc.Name} → {other.Name}: whereabouts '{r.Whereabouts}' isn't none, routine or live.");
 				if (r.TrustRequired is < 0f or > 1f)
 					errors.Add($"{npc.Name} → {other.Name}: trust_required {r.TrustRequired} is outside 0 to 1.");
 				if (!string.IsNullOrWhiteSpace(r.Cover) && r.Disclosure == Disclosure.Public)
 					warnings.Add($"{npc.Name} → {other.Name}: has a cover line but the tie is public, so it's never used.");
 
+				if (other.Offstage) continue;   // offstage people have no links of their own
 				var back = other.Relationships.FirstOrDefault(x => x.NpcId.Equals(npc.Id, StringComparison.OrdinalIgnoreCase));
 				if (back == null) { oneWay++; continue; }
 

@@ -168,6 +168,36 @@ unrelated questions, scored for hits (the tie was there when needed) and false p
 when not). If unnamed questions still slip through, the fallback is one always-on line with no
 names or secrets ("You have a wife and four children."), about ten tokens.
 
+## 5b. Whereabouts, public faces and offstage people (built 2026-11-30)
+
+**Whereabouts by familiarity.** When someone is in the prompt, code reads their schedule and says
+where they can be found, at the depth the NPC knows them:
+
+| Depth | Line | Who, by default |
+|---|---|---|
+| live | "Right now he is at the Mid City plaza, until about 5 in the afternoon." | same home, spouse, partner, household |
+| routine | "You'd usually find him at the Worn Lintel every day from 8 in the morning until 11 at night." | friends, colleagues, employers, parents/children/siblings living elsewhere, regulars, neighbours, rivals, a lover |
+| none | nothing (they can say they don't know) | contacts, clients, patrons, kin, enemies, anyone else |
+
+Routine is deliberately the habit, not today: once schedules vary (schedules v2), a friend can be
+honestly wrong ("he's always at the Lintel on Fridays"), which is how alibis work.
+
+**All of it is data** (`Data/World/familiarity.json`): a depth per kind of tie, one for a shared
+home, one for public faces, and a default. A single relationship can override it with its own
+`"whereabouts": "none" | "routine" | "live"`. A hidden or held-back tie gives no whereabouts. The
+dead and offstage people never have any.
+
+**Public faces.** An NPC with `"public_face": true` and an `"about"` ("the innkeeper of the Sleeping
+Hound") is known by everyone sharing one of their district tags, or by `public_face_known_by` tags
+if set. When named, they come into the prompt with who they are and their routine, and no feelings
+(there's no tie). First three: Corin, Vercinna, Caradek (known at the North Gate and the gate markets).
+
+**Offstage people** (`Data/World/offstage_people.json`). Family and others who exist only in
+someone's life: a grandmother in Lathvel, a dead father. A few fields (name, pronouns, age, alive,
+`lives` as a phrase, `about`), referenced from relationships by id like an NPC, never placed in the
+world, needing no link back. Put them outside the capital, or dead, so the player can't reach them;
+no full family tree needed. The file starts empty, with an example in its comment.
+
 ## 6. Cover lines: what hidden means
 
 When the gate hides an item from this player, today it simply disappears, and the model fills the
