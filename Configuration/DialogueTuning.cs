@@ -39,11 +39,13 @@ public class DialogueTuning
 	// Anger, anxiety, fear, grief or drink at this level lets a guarded memory surface as
 	// "holding back", and adds the "discretion is slipping" line to the mood block.
 	public float LooseLipsAt { get; init; } = 0.6f;
+	// …and, for feelings (not drink), at least this far above the NPC's own normal, so someone
+	// who is always anxious isn't always loose-lipped.
+	public float LooseLipsAboveNormal { get; init; } = 0.15f;
 
 	// ── Situational rule modules (RagPipeline.BuildRules) ─────────────────────
 	public float PrivacyRuleBelowTrust { get; init; } = 0.4f;       // "your private life stays your own"
 	public int QuietPermissionAtOrBelowSentences { get; init; } = 2; // "you don't have to answer everything"
-	public float NonsenseRuleAtErratic { get; init; } = 0.2f;       // "treat nonsense as nonsense"
 
 	// ── Knowledge gate ────────────────────────────────────────────────────────
 	// A guarded item within this much of its trust_required shows as "holding back" instead of hidden.

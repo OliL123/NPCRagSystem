@@ -72,6 +72,19 @@ public static class ReplyLengthTests
 			T.Eq(PersonaBuilder.MaxSentences(Npc(), playerLine: "Morning.", tuning: strict), 3, "ordinary");
 			T.Eq(PersonaBuilder.MaxSentences(Npc(), playerLine: "Tell me about it.", tuning: strict), 5, "invited");
 		});
+		T.Run("loose lips: an always-anxious NPC isn't loose-lipped at their normal", () =>
+		{
+			var keld = Npc(n => { n.EmotionalState.Anxiety = 0.7f; n.BaselineEmotionalState = new NpcEmotionalState { Anxiety = 0.7f }; });
+			T.True(!PersonaBuilder.LooseLips(keld), "Keld's everyday 0.7 anxiety shouldn't loosen him");
+		});
+		T.Run("loose lips: the same NPC pushed well above normal is", () =>
+		{
+			var keld = Npc(n => { n.EmotionalState.Anxiety = 0.9f; n.BaselineEmotionalState = new NpcEmotionalState { Anxiety = 0.7f }; });
+			T.True(PersonaBuilder.LooseLips(keld), "0.9 against a 0.7 normal should loosen him");
+		});
+		T.Run("loose lips: drink counts on its level alone", () =>
+			T.True(PersonaBuilder.LooseLips(Npc(n => n.PhysicalState.Intoxication = 0.7f)), "drunk should loosen"));
+
 		T.Run("config: loose-lips threshold is tunable", () =>
 		{
 			var npc = Npc(n => n.PhysicalState.Intoxication = 0.5f);

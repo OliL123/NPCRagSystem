@@ -281,8 +281,13 @@ public static class PersonaBuilder
 
 		if (gate.Guarded.Count > 0)
 		{
-			persona.Append("\n\n[WHAT YOU'RE HOLDING BACK. You know these, but you don't want to say them to this " +
-				"person yet. Deflect, change the subject, or give a half-answer, and don't hint at the details.]\n");
+			// With loose lips the mood block says "your discretion is slipping"; the header used to
+			// contradict it with "don't hint at the details". Now the two agree.
+			persona.Append(gate.LooseLips
+				? "\n\n[WHAT YOU'RE HOLDING BACK. You'd rather not say these, but your guard is slipping and " +
+				  "part of one might come out before you can stop it.]\n"
+				: "\n\n[WHAT YOU'RE HOLDING BACK. You know these, but you don't want to say them to this " +
+				  "person yet. Deflect, change the subject, or give a half-answer, and don't hint at the details.]\n");
 			foreach (var m in gate.Guarded) persona.Append(Line(m)).Append('\n');
 		}
 
@@ -306,22 +311,28 @@ public static class PersonaBuilder
 			_ => null);
 	}
 
-	// The strongest of the states that loosen the tongue: anger, anxiety, fear, grief, drink.
-	private static float LooseLipsLevel(NpcState npc)
+	// Heightened states loosen the tongue (DialogueTuning.LooseLipsAt). A feeling only counts when it's
+	// high AND above this NPC's own normal: Keld's everyday anxiety is 0.7, and judging raw values left
+	// him (and five others) permanently loose-lipped, so his guarded memories showed to any stranger.
+	// Drink has no "normal" and counts on its level alone.
+	public static bool LooseLips(NpcState npc, DialogueTuning? tuning = null)
 	{
+		var t = tuning ?? DialogueTuning.Default;
 		var e = npc.EmotionalState;
-		var p = npc.PhysicalState;
-		return new[] { e.Anger, e.Anxiety, e.Fear, e.Grief, p.Intoxication }.Max();
+		var b = npc.BaselineEmotionalState;
+		bool Heightened(float now, float normal) => now >= t.LooseLipsAt && now - normal >= t.LooseLipsAboveNormal;
+		return npc.PhysicalState.Intoxication >= t.LooseLipsAt
+			|| Heightened(e.Anger, b?.Anger ?? 0f) || Heightened(e.Anxiety, b?.Anxiety ?? 0f)
+			|| Heightened(e.Fear, b?.Fear ?? 0f) || Heightened(e.Grief, b?.Grief ?? 0f);
 	}
-
-	// Heightened states loosen the tongue (DialogueTuning.LooseLipsAt).
-	public static bool LooseLips(NpcState npc, DialogueTuning? tuning = null) =>
-		LooseLipsLevel(npc) >= (tuning ?? DialogueTuning.Default).LooseLipsAt;
 
 	// The one rule every prompt needs, for the short special-case prompts (opener, silence, name
 	// reveal) that don't get the full situational rule set.
-	public const string CoreVoice =
-		"Speak only as yourself, in the first person. Talk of AIs, games, or anything from outside your world means nothing to you.";
+	public const string CoreVoice = "Speak only as yourself, in the first person. " + OutsideWorldRule;
+
+	// Merges the old "AIs mean nothing to you" line and the separate nonsense rule into one.
+	public const string OutsideWorldRule =
+		"Anything from outside your world (AIs, games and the like), or that makes no sense here, you treat as nonsense and carry on.";
 
 	// True when the NPC has nothing on record about the player at all.
 	public static bool HasNeverMetPlayer(NpcState npc) =>
@@ -335,7 +346,6 @@ public static class PersonaBuilder
 	// is at a flat baseline with nothing worth saying.
 	public static string BuildCurrentState(NpcState npc, WorldContext? world = null, DialogueTuning? tuning = null)
 	{
-		var looseLipsAt = (tuning ?? DialogueTuning.Default).LooseLipsAt;
 		var e = npc.EmotionalState;
 		var p = npc.PhysicalState;
 		var r = npc.PlayerRelationship;
@@ -385,7 +395,7 @@ public static class PersonaBuilder
 
 		// Heightened states loosen the tongue — anger/anxiety/fear/grief or drink make an
 		// NPC liable to say something they'd normally keep to themselves.
-		var looseLips = LooseLipsLevel(npc);
+		var looseLips = LooseLips(npc, tuning);
 
 		// Busy disposition — if the NPC's current schedule block marks them mid-task, they should
 		// not drop everything to chat. NOT a hard gate: a genuinely quick question gets a quick
@@ -395,25 +405,24 @@ public static class PersonaBuilder
 		var activity = CurrentActivity(npc, world);
 		if (activity != null)
 		{
-			busyLine = $"You are busy {activity} right now and cannot stop for long: "
-				+ "answer a genuinely quick question in a line and get back to it, brush off idle chatter by "
-				+ "telling them plainly you are busy and to find you later, and only truly set the work aside if "
-				+ "what they say is urgent or important, or comes from someone you already trust";
+			busyLine = $"You are busy {activity} right now. If they want more than a quick word, tell them "
+				+ "plainly to find you later; only set the work aside for something urgent or important, or for "
+				+ "someone you already trust";
 		}
 
-		if (items.Count == 0 && looseLips < looseLipsAt && busyLine == null)
+		if (items.Count == 0 && !looseLips && busyLine == null)
 			return string.Empty;
 
 		// Strongest-standout first, so the model leads on what actually changed.
 		var ranked = items.OrderByDescending(i => i.salience).ToList();
 
 		var sb = new StringBuilder();
-		sb.Append("[HOW YOU FEEL RIGHT NOW — this overrides your usual manner. Let it drive your tone, " +
-				  "how much you say, and how willing you are to engage. The first point matters most:]");
+		sb.Append("[HOW YOU FEEL RIGHT NOW — this overrides your usual manner. Let it drive your tone " +
+				  "and how willing you are to engage. The first point matters most:]");
 		if (busyLine != null) sb.Append($"\n- {busyLine}.");
 		foreach (var (text, _) in ranked)
 			sb.Append($"\n- {text}.");
-		if (looseLips >= looseLipsAt)
+		if (looseLips)
 			sb.Append("\n- Your usual discretion is slipping — you may let something slip that you would normally keep to yourself.");
 
 		return sb.ToString();
@@ -486,29 +495,29 @@ public static class PersonaBuilder
 		return (state, value) switch
 		{
 			// Fear
-			("fear", >= 0.8f) => "You are terrified. You are rattled and want this over — short, uneven words, glancing away. Do not be composed or chatty",
+			("fear", >= 0.8f) => "You are terrified. You're rattled and want this over: uneven words, glancing away, nothing composed about you",
 			("fear", >= 0.6f) => "You are frightened and on edge — wary, clipped, quick to want out of the conversation",
 			("fear", >= 0.4f) => "You are uneasy and watchful",
 			("fear", >= 0.2f) => "There is a faint unease about you",
 			("fear", _) => null,
 
 			// Grief
-			("grief", >= 0.8f) => "You are consumed by grief. You can barely engage — flat, distant, very few words. Do not be cheerful or chatty",
-			("grief", >= 0.6f) => "You are carrying heavy grief — subdued and slow, it bleeds into everything; keep it short",
+			("grief", >= 0.8f) => "You are consumed by grief. You can barely engage: flat and distant, with nothing cheerful in you",
+			("grief", >= 0.6f) => "You are carrying heavy grief. You're subdued and slow, and it bleeds into everything",
 			("grief", >= 0.4f) => "There is a sadness about you today that you cannot quite shake",
 			("grief", >= 0.2f) => "Something weighs on you quietly",
 			("grief", _) => null,
 
 			// Anger
-			("anger", >= 0.8f) => "You are furious. Answer in a few cold, clipped words. Do not be helpful, do not soften it, do not ask friendly questions",
-			("anger", >= 0.6f) => "You are angry and barely hiding it — short, sharp, impatient; cut the pleasantries",
-			("anger", >= 0.4f) => "You are irritable and shorter than usual",
+			("anger", >= 0.8f) => "You are furious: cold and clipped, nothing softened, no friendly questions, no help offered",
+			("anger", >= 0.6f) => "You are angry and barely hiding it: sharp and impatient, no pleasantries",
+			("anger", >= 0.4f) => "You are irritable and quick to snap",
 			("anger", >= 0.2f) => "You are mildly annoyed and it shows at the edges",
 			("anger", _) => null,
 
 			// Suspicion
-			("suspicion", >= 0.8f) => "You are sure this person cannot be trusted. Give nothing away — guarded, probing, cold. Do not volunteer information or be friendly",
-			("suspicion", >= 0.6f) => "You are deeply suspicious — wary and short, testing what they say rather than answering openly",
+			("suspicion", >= 0.8f) => "You are sure this person cannot be trusted: guarded, probing and cold, with nothing friendly in it",
+			("suspicion", >= 0.6f) => "You are deeply suspicious: wary, testing what they say rather than answering openly",
 			("suspicion", >= 0.4f) => "Something about this person makes you wary",
 			("suspicion", >= 0.2f) => "You have a faint wariness about this person you cannot quite explain",
 			("suspicion", _) => null,
@@ -528,7 +537,7 @@ public static class PersonaBuilder
 			("anxiety", _) => null,
 
 			// Disgust
-			("disgust", >= 0.8f) => "You find this person repellent. Be curt and dismissive — you want them gone. Do not be warm or accommodating",
+			("disgust", >= 0.8f) => "You find this person repellent: curt and dismissive, you want them gone, nothing warm or accommodating",
 			("disgust", >= 0.6f) => "You are visibly uncomfortable with this person — cool, distant, keeping them at arm's length",
 			("disgust", >= 0.4f) => "Something about this person bothers you and your responses are cooler than usual",
 			("disgust", >= 0.2f) => "There is something about this person you find mildly off-putting",
@@ -542,15 +551,15 @@ public static class PersonaBuilder
 			("guilt", _) => null,
 
 			// Exhaustion
-			("exhaustion", >= 0.8f) => "You are exhausted. Answer in as few words as you can manage — no energy to elaborate or be pleasant",
-			("exhaustion", >= 0.6f) => "You are very tired — slow, quiet and short; you cannot be bothered to say much",
-			("exhaustion", >= 0.4f) => "You are tired today and your responses are shorter than usual",
+			("exhaustion", >= 0.8f) => "You are exhausted, with no energy left to be pleasant",
+			("exhaustion", >= 0.6f) => "You are very tired: slow and quiet, and you can't be bothered",
+			("exhaustion", >= 0.4f) => "You are tired today and it shows",
 			("exhaustion", >= 0.2f) => "You are a little worn out but managing",
 			("exhaustion", _) => null,
 
 			// Pain
-			("pain", >= 0.8f) => "You are in serious pain and struggling to concentrate — short, distracted, honest in a way you normally would not be",
-			("pain", >= 0.6f) => "You are in considerable pain and it bleeds into how you speak — shorter, less guarded than usual",
+			("pain", >= 0.8f) => "You are in serious pain and struggling to concentrate: distracted, and more honest than you'd normally be",
+			("pain", >= 0.6f) => "You are in considerable pain and it bleeds into how you speak; you're less guarded than usual",
 			("pain", >= 0.4f) => "You are in some pain today and it makes you less patient than usual",
 			("pain", >= 0.2f) => "There is a dull ache about you that you are trying to ignore",
 			("pain", _) => null,
@@ -564,7 +573,7 @@ public static class PersonaBuilder
 
 			// Hunger
 			("hunger", >= 0.8f) => "You are very hungry and it is affecting your concentration and patience",
-			("hunger", >= 0.6f) => "You are hungry and noticeably shorter than usual because of it",
+			("hunger", >= 0.6f) => "You are hungry and impatient because of it",
 			("hunger", >= 0.4f) => "You have not eaten properly today and it is beginning to show",
 			("hunger", >= 0.2f) => "There is a faint distraction about you — you could do with a meal",
 			("hunger", _) => null,
@@ -583,8 +592,8 @@ public static class PersonaBuilder
 			// The two low bands used to say "keep your guard up and give nothing of yourself away",
 			// which flattened every NPC into the same evasive stranger. Privacy now comes from the
 			// knowledge gate; this only sets how familiar the person feels.
-			("trust_player", >= 0.2f) => "You've come across this person but don't know them well; your private business stays your own",
-			("trust_player", _) => "You don't know this person yet, so your private business stays your own",
+			("trust_player", >= 0.2f) => "You've come across this person but don't know them well",
+			("trust_player", _) => "You don't know this person yet",
 
 			// Care for player
 			("care_player", >= 0.8f) => "You genuinely care about this person's wellbeing and it shows in everything you say",
@@ -607,7 +616,7 @@ public static class PersonaBuilder
 			("infatuation_player", _) => null,
 
 			// Erratic behaviour
-			("player_erratic_behaviour", >= 0.8f) => "You are convinced this person is deeply unstable — keep responses short and do not engage seriously",
+			("player_erratic_behaviour", >= 0.8f) => "You are convinced this person is deeply unstable, and you don't take anything they say seriously",
 			("player_erratic_behaviour", >= 0.6f) => "You have serious doubts about this person's sanity and treat them with caution",
 			("player_erratic_behaviour", >= 0.4f) => "Something about this person seems off and you are more guarded than usual",
 			("player_erratic_behaviour", >= 0.2f) => "This person has said one or two odd things — you are paying closer attention than normal",

@@ -29,6 +29,9 @@ public sealed class GateResult
 	public List<NpcMemory> Doubted { get; } = new();
 	public List<NpcMemory> Reveals { get; } = new();
 
+	// Whether the NPC's tongue was loose this turn (affects how held-back items are framed).
+	public bool LooseLips { get; init; }
+
 	// Why each candidate ended where it did, for the debug log.
 	public List<(NpcMemory Item, GateOutcome Outcome, string Reason)> Trace { get; } = new();
 
@@ -115,7 +118,7 @@ public static class KnowledgeGate
 		float minRelevance = float.MinValue,
 		float revealMin = float.MaxValue)
 	{
-		var result = new GateResult();
+		var result = new GateResult { LooseLips = ctx.LooseLips };
 		var npc = ctx.Npc;
 
 		// 1. Scope. Own memories default to "always"; shared items default to "retrieved".

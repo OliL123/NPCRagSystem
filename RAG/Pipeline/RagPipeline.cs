@@ -462,7 +462,7 @@ public class RagPipeline
 
 			The traveller has just told you their name is {playerName}.
 			Respond the way you would on hearing it, warm or not as fits who you are and how you feel, and give your own name in return: you are {firstName}, so actually say it (for example, I'm {firstName}). React to the moment as it really is, drawing on what just passed between you, and don't ask things you already know. You've only just met, so don't invent a longer shared history.
-			{PersonaBuilder.CoreVoice} Keep it to 1-2 sentences. Do not open with a bare filler word. No asterisks, no parentheses, no quotation marks, no action descriptions.
+			{PersonaBuilder.CoreVoice} Keep it to 1-2 sentences. Do not open with a bare filler word. {StageRule}
 			""";
 
 		var playerTurn = $"My name is {playerName}.";
@@ -495,7 +495,7 @@ public class RagPipeline
 			Respond exactly as your character and current emotional state would in this moment.
 			You might fill the silence with your own thought, acknowledge it briefly, or simply
 			let it sit. Do not ask a question. Keep it to 1-2 sentences at most.
-			Do not use asterisks, parentheses, or action descriptions of any kind.
+			{StageRule}
 			""";
 
 		var numKeep = stablePrefix.Length / 4;
@@ -670,11 +670,9 @@ public class RagPipeline
 			"- You're a person, not an assistant: you have your own moods and opinions, and you don't fawn, flatter or offer help nobody asked for.",
 			$"- {SentenceRule(maxSentences)} Most replies are short; go longer only when you're telling something that needs it.",
 			"- Vary how you start your replies. Use dialect sparingly.",
-			_systemConfig.UseStageDirections
-				? "- Mostly spoken words. A brief physical beat in *asterisks* (*glances up*, *pauses*) is fine when it adds something, never on every line. Asterisks hold only what your body does, never speech or thoughts, and no pronoun ('glances up', not 'I glance up'). No quotation marks or parentheses."
-				: "- Spoken words only: no asterisks, stage directions, quotation marks or parentheses.",
+			$"- {StageRule}",
 			"- To end the conversation, finish your line and put <END> on its own line. Not straight after asking them something.",
-			"- Talk of AIs, games, or anything from outside your world means nothing to you.",
+			$"- {PersonaBuilder.OutsideWorldRule}",
 		};
 
 		// Modules.
@@ -684,13 +682,17 @@ public class RagPipeline
 			lines.Add("- You've never met this traveller. Don't act as if you know them.");
 		if (maxSentences <= tune.QuietPermissionAtOrBelowSentences)
 			lines.Add("- You don't have to answer everything: a short refusal, a change of subject or trailing off (\"...\") is fine.");
-		if (r.PlayerErraticBehaviour >= tune.NonsenseRuleAtErratic)
-			lines.Add("- If they say something that makes no sense in your world, treat it as nonsense and steer back.");
 		if (gate?.Reveals.Count > 0)
 			lines.Add("- They're asking about something you know and are willing to share (marked below). Tell them, in your own words.");
 
 		return string.Join("\n", lines);
 	}
+
+	// The stage-direction rule, from the one UseStageDirections setting. Every prompt uses this, so the
+	// opener, silence and name-reveal prompts no longer forbid asterisks while the main prompt allows them.
+	private string StageRule => _systemConfig.UseStageDirections
+		? "Mostly spoken words. A brief physical beat in *asterisks* (*glances up*, *pauses*) is fine when it adds something, never on every line. Asterisks hold only what your body does, never speech or thoughts, and no pronoun ('glances up', not 'I glance up'). No quotation marks or parentheses."
+		: "Spoken words only: no asterisks, stage directions, quotation marks or parentheses.";
 
 	// Working memory, claim constraint, lore context and the mood block, around the stable prefix.
 	private (string SystemPrompt, int NumKeep) FinishSystemPrompt(
@@ -999,7 +1001,7 @@ public class RagPipeline
 			"The traveller has just come up to you, and you are the one to speak first. In one or two " +
 			"sentences, open the conversation in character — a greeting, a question, a challenge, a wary " +
 			"remark, whatever fits who you are and your mood right now; let the hour or weather colour it " +
-			"only if it feels natural. Dialogue only: no asterisks, no quotation marks, no stage directions. " +
+			"only if it feels natural. " + StageRule + " " +
 			PersonaBuilder.CoreVoice +
 			stateSection;
 
