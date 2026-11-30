@@ -41,10 +41,18 @@ public class KnowledgeTagRegistry
 
 	// Implicit tags are valid only in their own form; npc:<id> is checked against real NPC ids
 	// by the validator, not here.
-	public bool IsKnown(string tag) =>
-		tag.Equals("everyone", StringComparison.OrdinalIgnoreCase)
-		|| tag.StartsWith("npc:", StringComparison.OrdinalIgnoreCase)
-		|| _tags.ContainsKey(tag);
+	// Subject tags are registered once ("field:medicine") and used with a level: held as
+	// "field:medicine:3", asked for as "field:medicine>=2". Levels must be 1–3.
+	public bool IsKnown(string tag)
+	{
+		if (tag.Equals("everyone", StringComparison.OrdinalIgnoreCase)
+			|| tag.StartsWith("npc:", StringComparison.OrdinalIgnoreCase))
+			return true;
+		if (TagMatcher.TryParseHeld(tag, out var field, out var level)
+			|| TagMatcher.TryParseRequirement(tag, out field, out level))
+			return _tags.ContainsKey(field) && level is >= TagMatcher.MinLevel and <= TagMatcher.MaxLevel;
+		return _tags.ContainsKey(tag);
+	}
 
 	// The NPC's own standing if authored, else the first class tag's default.
 	public string? StandingFor(NpcState npc)

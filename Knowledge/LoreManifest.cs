@@ -46,7 +46,7 @@ public class LoreManifest
 	{
 		if (!_files.TryGetValue(chunk.SourceTxtFile, out var entry) || entry.KnownBy.Count == 0)
 			return true;
-		var tags = npc.EffectiveTags();
-		return entry.KnownBy.Any(tags.Contains);
+		// Lore prose needs the full level: there's no gist of a whole document.
+		return TagMatcher.Best(entry.KnownBy, npc.EffectiveTags()) == ScopeLevel.Full;
 	}
 }

@@ -805,7 +805,8 @@
         "district:carvallen",
         "family:drevan",
         "trade:logger",
-        "class:working"
+        "class:working",
+        "field:engineering:1"
       ],
       "emotional_state": {
         "fear": 0.1,

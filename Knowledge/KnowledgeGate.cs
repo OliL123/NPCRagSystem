@@ -9,6 +9,7 @@ public enum GateOutcome
 	Known,     // the NPC knows it and will say it
 	Guarded,   // the NPC knows it but is holding it back from this person, for now
 	Doubted,   // the NPC knew it, but has been talked into doubting it (gaslighting)
+	Hazy,      // the NPC half-knows it: one level short in the subject it needs
 }
 
 // Everything the gate needs about this moment. Built fresh every turn.
@@ -20,13 +21,14 @@ public sealed record GateContext(
 	float NearMargin = 0.15f,      // DialogueTuning.GuardedNearMargin
 	float DoubtThreshold = 0.5f);  // DialogueTuning.DoubtThreshold
 
-// The gate's verdict for one turn. Known/Guarded/Doubted go to the prompt; Reveals are Known
+// The gate's verdict for one turn. Known/Guarded/Doubted/Hazy go to the prompt; Reveals are Known
 // items whose reveals_flag the player gains this turn (a clue found).
 public sealed class GateResult
 {
 	public List<NpcMemory> Known { get; } = new();
 	public List<NpcMemory> Guarded { get; } = new();
 	public List<NpcMemory> Doubted { get; } = new();
+	public List<NpcMemory> Hazy { get; } = new();
 	public List<NpcMemory> Reveals { get; } = new();
 
 	// Whether the NPC's tongue was loose this turn (affects how held-back items are framed).
@@ -43,14 +45,17 @@ public sealed class GateResult
 //   1 scope  2 relevance  3 flags  4 disclosure  5 doubt
 public static class KnowledgeGate
 {
-	// Could this NPC know this shared item at all? An NPC's own world_memories are always in
-	// scope for them; this is for items outside their record.
-	public static bool InScope(NpcMemory item, NpcState npc)
+	// How well could this NPC know this shared item: fully, by half (one level short in a subject),
+	// or not at all? An NPC's own world_memories are always fully in scope for them; this is for
+	// items outside their record.
+	public static ScopeLevel Scope(NpcMemory item, NpcState npc)
 	{
-		if (item.KnownBy is not { Count: > 0 }) return false;
-		var tags = npc.EffectiveTags();
-		return item.KnownBy.Any(tags.Contains);
+		if (item.KnownBy is not { Count: > 0 }) return ScopeLevel.None;
+		return TagMatcher.Best(item.KnownBy, npc.EffectiveTags());
 	}
+
+	// Could this NPC know it at all, even by half?
+	public static bool InScope(NpcMemory item, NpcState npc) => Scope(item, npc) != ScopeLevel.None;
 
 	// Steps 3–5 for one item that has already passed scope and relevance.
 	public static GateOutcome Evaluate(NpcMemory item, GateContext ctx, out string reason)
@@ -126,9 +131,12 @@ public static class KnowledgeGate
 		var retrievable = new List<NpcMemory>();
 		foreach (var m in npc.WorldMemories)
 			((m.Delivery ?? Delivery.Always) == Delivery.Always ? always : retrievable).Add(m);
+		var hazy = new HashSet<NpcMemory>();
 		foreach (var m in shared)
 		{
-			if (!InScope(m, npc)) continue;
+			var scope = Scope(m, npc);
+			if (scope == ScopeLevel.None) continue;
+			if (scope == ScopeLevel.Hazy) hazy.Add(m);
 			((m.Delivery ?? Delivery.Retrieved) == Delivery.Always ? always : retrievable).Add(m);
 		}
 
@@ -149,6 +157,16 @@ public static class KnowledgeGate
 		foreach (var item in candidates)
 		{
 			var outcome = Evaluate(item, ctx, out var reason);
+
+			// Half-knowledge: only something they'd say openly anyway surfaces, as a gist. A half-known
+			// guarded or secret item stays hidden (they can't hold back what they barely grasp), and
+			// half-knowledge never counts as telling the player a clue.
+			if (hazy.Contains(item))
+			{
+				if (outcome == GateOutcome.Known) { outcome = GateOutcome.Hazy; reason += ", half-known (one level short)"; }
+				else if (outcome != GateOutcome.Hidden) { outcome = GateOutcome.Hidden; reason += ", half-known and not public"; }
+			}
+
 			result.Trace.Add((item, outcome, reason));
 			switch (outcome)
 			{
@@ -161,6 +179,7 @@ public static class KnowledgeGate
 					break;
 				case GateOutcome.Guarded: result.Guarded.Add(item); break;
 				case GateOutcome.Doubted: result.Doubted.Add(item); break;
+				case GateOutcome.Hazy: result.Hazy.Add(item); break;
 			}
 		}
 

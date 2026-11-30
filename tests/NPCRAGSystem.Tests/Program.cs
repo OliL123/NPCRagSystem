@@ -9,6 +9,9 @@ JsonTests.All();
 Console.WriteLine("\nKnowledge gate");
 GateTests.All();
 
+Console.WriteLine("\nSubject levels and half-knowledge");
+LevelTests.All();
+
 Console.WriteLine("\nPrompt contents");
 PromptTests.All();
 

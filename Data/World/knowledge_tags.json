@@ -76,6 +76,14 @@
     "trade:tanner":       { "description": "the tanyards" },
     "trade:watch":        { "description": "the City Watch" },
 
+    "field:medicine":    { "description": "medicine and healing. Held with a level 1-3 (field:medicine:2); items ask for a minimum (field:medicine>=2). 1 everyday, 2 trained, 3 expert" },
+    "field:biology":     { "description": "living things: animals, plants, how they live" },
+    "field:law":         { "description": "law, writs and the Excision's procedures" },
+    "field:engineering": { "description": "mechanisms, water works, how built things work" },
+    "field:history":     { "description": "the Empire's and the city's past" },
+    "field:old_ways":    { "description": "understanding of the hearth-faith and folk practice (keeping the rites is faith:old_ways; understanding them is this)" },
+    "field:gospel":      { "description": "the teachings and workings of the Gospel of Man" },
+
     "group:prophets":         { "description": "Lathvel's Prophets, who sell Agonferre's 'prophecies'" },
     "group:bridge_witnesses": { "description": "the case: those who know what happened on Tailor's Bridge" },
     "group:scandal_insiders": { "description": "the case: the select few who know the truth of the detective's disgrace" }

@@ -26,7 +26,8 @@
       "knowledge_tags": [
         "district:collegium",
         "trade:clockkeeper",
-        "class:working"
+        "class:working",
+        "field:engineering:3"
       ],
       "emotional_state": {
         "fear": 0.05,

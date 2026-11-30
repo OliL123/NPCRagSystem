@@ -929,7 +929,8 @@
       "knowledge_tags": [
         "district:outer_ring",
         "family:hevrath",
-        "class:working"
+        "class:working",
+        "field:medicine:2"
       ],
       "emotional_state": {
         "fear": 0.25,
@@ -1127,7 +1128,9 @@
         "district:outer_ring",
         "trade:priest",
         "class:clergy",
-        "faith:gospel"
+        "faith:gospel",
+        "field:medicine:3",
+        "field:gospel:3"
       ],
       "emotional_state": {
         "fear": 0.05,
@@ -1358,7 +1361,9 @@
       "knowledge_tags": [
         "district:outer_ring",
         "class:working",
-        "faith:old_ways"
+        "faith:old_ways",
+        "field:history:2",
+        "field:old_ways:2"
       ],
       "emotional_state": {
         "fear": 0.15,

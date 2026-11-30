@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace NPCRAGSystem.Domain.Npc;
 
@@ -100,6 +100,12 @@ public class NpcMemory
 	[JsonPropertyName("truth")]
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public string? Truth { get; set; }
+
+	// What someone who only half-knows this would say (one level short in its subject). Optional;
+	// without it they get the full text framed as something they barely grasp.
+	[JsonPropertyName("gist")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public string? Gist { get; set; }
 
 	// When the NPC tells the player this, the player gains this flag (a clue found).
 	[JsonPropertyName("reveals_flag")]

@@ -48,6 +48,12 @@ public static class ReplyLengthTests
 			T.Eq(PersonaBuilder.MaxSentences(Npc(), playerLine: "Why did you leave the Collegium?"), 8));
 		T.Run("a passion coming up: room for a speech", () =>
 			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.Passions.Add("stonework and old masonry")), playerLine: "Is that masonry original?"), 8));
+		T.Run("a passion's common words don't count ('that' isn't a passion)", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.Passions.Add("the small dignities that keep people going")),
+				playerLine: "My sister has a fever that will not break."), 4));
+		T.Run("a passion's real words still count", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.Passions.Add("the soup kitchen and the people who come to it")),
+				playerLine: "Is the soup kitchen open today?"), 8));
 		T.Run("invited, but exhausted: still 1", () =>
 			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.PhysicalState.Exhaustion = 0.9f), playerLine: "Tell me about your family."), 1));
 		T.Run("invited, but wary: still 2", () =>

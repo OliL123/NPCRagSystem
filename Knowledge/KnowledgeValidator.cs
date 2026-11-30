@@ -98,6 +98,11 @@ public static class KnowledgeValidator
 				errors.Add($"districts.json ({d.Id}): speech '{d.Speech}' isn't in accents.json.");
 		}
 
+		// Subjects nobody has any level in
+		foreach (var field in tags.All.Where(t => t.StartsWith("field:", StringComparison.OrdinalIgnoreCase)))
+			if (!npcs.Any(n => TagMatcher.LevelIn(field, n.KnowledgeTags) > 0))
+				warnings.Add($"knowledge_tags.json: nobody has a level in '{field}'.");
+
 		// Lore manifest
 		if (manifest != null)
 			foreach (var (file, entry) in manifest.Files)
@@ -106,7 +111,7 @@ public static class KnowledgeValidator
 					errors.Add($"lore_manifest.json: '{file}' isn't in Data/Lore.");
 				foreach (var t in entry.KnownBy.Where(t => !TagOk(t)))
 					errors.Add($"lore_manifest.json ({file}): unknown tag '{t}'.");
-				if (entry.KnownBy.Count > 0 && !npcs.Any(n => entry.KnownBy.Any(n.EffectiveTags().Contains)))
+				if (entry.KnownBy.Count > 0 && !npcs.Any(n => TagMatcher.Best(entry.KnownBy, n.EffectiveTags()) == ScopeLevel.Full))
 					warnings.Add($"lore_manifest.json: no NPC holds any of [{string.Join(", ", entry.KnownBy)}], so nobody draws on '{file}'.");
 			}
 

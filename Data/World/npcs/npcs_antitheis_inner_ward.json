@@ -1473,7 +1473,9 @@
         "district:inner_ward",
         "family:bituris",
         "trade:excision",
-        "class:noble"
+        "class:noble",
+        "field:law:3",
+        "field:gospel:2"
       ],
       "emotional_state": {
         "fear": 0.2,

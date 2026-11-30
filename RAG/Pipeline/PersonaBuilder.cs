@@ -273,6 +273,15 @@ public static class PersonaBuilder
 			}
 		}
 
+		// Half-knowledge: one level short in a subject. The gist if one was written, else the full text.
+		if (gate.Hazy.Count > 0)
+		{
+			persona.Append("\n\n[WHAT YOU ONLY HALF-KNOW. You've picked these up somewhere but don't properly " +
+				"understand them. Give the gist at most, say you're not sure, and don't add detail.]\n");
+			foreach (var m in gate.Hazy)
+				persona.Append("- ").Append(ExpandRecency(m.Gist ?? m.Content, m.Timestamp, world)).Append('\n');
+		}
+
 		persona.Append("\nIf you're asked about something that isn't covered here and isn't ordinary for someone " +
 			"like you, you don't know it. Say so in your own way, as the person you are. Never make up names, " +
 			"places, dates or events.");
@@ -475,9 +484,25 @@ public static class PersonaBuilder
 
 	public static bool InvitesTelling(string line) => Invitation.IsMatch(line);
 
-	private static bool MentionsPassion(NpcState npc, string line) =>
-		npc.Passions.Any(p => p.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-			.Any(w => w.Length > 3 && line.Contains(w, StringComparison.OrdinalIgnoreCase)));
+	// A passion comes up when one of its meaningful words is in the player's line, as a whole word.
+	// Common words don't count: Sagart's passion "the small dignities that keep people going" used to
+	// match any line containing "that" and hand him the long-speech allowance.
+	private static readonly HashSet<string> PassionStopWords = new(StringComparer.OrdinalIgnoreCase)
+	{
+		"that", "this", "with", "from", "they", "them", "their", "there", "these", "those", "what",
+		"when", "where", "which", "who", "whom", "about", "into", "over", "under", "than", "then",
+		"keep", "keeps", "going", "people", "person", "thing", "things", "small", "other", "come",
+		"comes", "make", "makes", "good", "much", "more", "most", "some", "your", "yours",
+	};
+
+	private static bool MentionsPassion(NpcState npc, string line)
+	{
+		var said = System.Text.RegularExpressions.Regex.Matches(line.ToLowerInvariant(), "[a-z']+")
+			.Select(m => m.Value).ToHashSet();
+		return npc.Passions.Any(p => System.Text.RegularExpressions.Regex.Matches(p.ToLowerInvariant(), "[a-z']+")
+			.Select(m => m.Value)
+			.Any(w => w.Length > 3 && !PassionStopWords.Contains(w) && said.Contains(w)));
+	}
 
 	// What the NPC's current schedule block says they're busy doing, or null if they're free.
 	private static string? CurrentActivity(NpcState npc, WorldContext? world)

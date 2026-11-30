@@ -25,7 +25,8 @@
         "district:mid_city",
         "trade:innkeeper",
         "class:merchant",
-        "faith:old_ways"
+        "faith:old_ways",
+        "field:old_ways:1"
       ],
       "emotional_state": {
         "fear": 0.2,
@@ -184,7 +185,8 @@
         "district:mid_city",
         "family:carantis",
         "trade:scholar",
-        "class:scholar"
+        "class:scholar",
+        "field:history:3"
       ],
       "emotional_state": {
         "fear": 0.4,
@@ -570,7 +572,8 @@
         "district:carvallen",
         "family:varenne",
         "trade:farmer",
-        "class:working"
+        "class:working",
+        "field:biology:3"
       ],
       "emotional_state": {
         "fear": 0.05,
@@ -1221,7 +1224,8 @@
         "district:mid_city",
         "family:dallec",
         "trade:engineer",
-        "class:professional"
+        "class:professional",
+        "field:engineering:3"
       ],
       "emotional_state": {
         "fear": 0.15,
@@ -1999,7 +2003,8 @@
       "knowledge_tags": [
         "district:mid_city",
         "family:dallec",
-        "class:professional"
+        "class:professional",
+        "field:biology:1"
       ],
       "emotional_state": {
         "fear": 0.1,
