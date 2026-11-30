@@ -123,7 +123,7 @@ The [PEOPLE IN YOUR LIFE] block is generated from graph lookups. The model gets 
   You care for her deeply and trust her completely.
 - Leni (15), your daughter. She lives with you. You care for her deeply...
 - Varo, your former employer. You don't like him.
-- Krad (28), your husband. You keep this hidden from anyone you don't trust completely.
+- Krad (30), your husband. You keep this hidden from anyone you don't trust completely.
 ```
 
 (Illustrative lines from different NPCs' blocks; Varo is a made-up example.)
@@ -134,7 +134,35 @@ The [PEOPLE IN YOUR LIFE] block is generated from graph lookups. The model gets 
 - **keep this hidden**: from the tie's disclosure, compared with trust in the player (same
   wording rules as [HOLDING BACK]).
 
-Which people appear stays as in 12c: family, household and (new) lovers always; others when named.
+### Which people reach the prompt: only when the conversation needs them
+
+Nobody is always in the prompt, family included (this replaces 12c's "family always"). Before each
+reply, code checks four cheap signals, none of which costs an extra model call:
+
+1. **Names:** a person's first name as a whole word in the player's line or the last two
+   exchanges (as built today).
+2. **Relation words:** a small authored list per kind: "family, kids, children, wife, missus,
+   married, home, live with" for close ties; "boss, who do you work for" for `answers_to` and
+   `employer`; "seeing anyone, sweetheart" for `lover`. A match brings in ties of that kind.
+3. **Meaning:** the player's line is already embedded for memory retrieval. Each tie is rendered
+   as a sentence ("Leni, your daughter, lives with you"), embedded once and cached, and compared
+   with it, along with one probe sentence per group ("a question about your family, your home or
+   who you live with"). Above a threshold, the tie comes in. This catches "anyone waiting for you
+   at home?", which has no name or relation word in it.
+4. **Continuity:** anyone in play last turn stays for one more, so "how old is she?" still has her.
+
+**Disclosure decides how easily a tie comes in** (decided 2026-11-30). Public ties come in on any
+signal. Secret ties come in only by name or by a relation word aimed at them, never on meaning
+alone; and when trust hides them, their cover line goes in instead.
+
+**Safety net:** after the reply, code scans it for "my son", "my wife" and the like. If the NPC
+talked about a relation that wasn't in the prompt, that's a miss: it's logged in dev mode so we
+can measure how often detection fails. (Regenerating isn't free with streaming, so measure first.)
+
+**Test before trusting it:** a battery of family questions, named, unnamed and paraphrased, plus
+unrelated questions, scored for hits (the tie was there when needed) and false pulls (it was there
+when not). If unnamed questions still slip through, the fallback is one always-on line with no
+names or secrets ("You have a wife and four children."), about ten tokens.
 
 ## 6. Cover lines: what hidden means
 
@@ -208,16 +236,14 @@ Unity front end later. It needs only steps 1–2 of the build order, so it can c
 **Decided (2026-11-30):**
 
 - **Cover lines: you write them.** Code only carries them; nothing drafts them.
-- **Krad and Kira live together.** One shared home; Krad travels for his work and is often away,
-  so he's seldom found there. Data change at build time: shared `home`, Krad's schedule gains
-  away stretches. (The away-from-the-city state belongs to the travel/itinerary work.)
+- **Krad and Kira live together**, in a house above Kira's design studio on Tailor's Bridge. Krad
+  travels for his work and is often away, so he's seldom found there. Data change at build time:
+  a shared `home` on `tailors_bridge`, Krad's `home_door` moves there, and his schedule gains away
+  stretches. (The away-from-the-city state belongs to the travel/itinerary work.)
+- **Disclosure, not type, decides how a tie reaches the prompt** (section 5).
+- **Nothing is always in the prompt**; people come in on four signals (section 5).
+- **Krad is 30**, and his persona says he has spent *years* travelling, not decades (done).
 
 **Open:**
 
-1. **Which ties are always in the prompt.** Proposed: decided by disclosure, not by type. Public
-   close ties (family, household, an open courtship) always; any secret tie (an affair, Kira's
-   marriage) only when the person is named or asked about by role, and when trust hides it, its
-   cover line goes in instead. See the discussion of 2026-11-30.
-2. **Where the shared Carantis home is**, and what the bridge believes Krad is to Kira, given he
-   uses another name in public.
-3. **Krad's age:** he's 28, but his persona says he has "spent decades travelling across the world".
+1. **What the bridge believes Krad is to Kira**, given he uses another name in public.
