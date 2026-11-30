@@ -1,0 +1,202 @@
+# World graph: design spec (draft 2026-11-30)
+
+Status: **proposed, not built.** Settle this before the persona rollout to the other 63 NPCs,
+because it changes what an NPC record holds.
+
+## 1. Why
+
+The persona pilot (docs/review/persona_pilot.md) left three problems, and all three are the model
+working out a fact from prose because the fact isn't written down anywhere as a fact:
+
+| Problem | Missing fact | Patch that was proposed (rejected) |
+|---|---|---|
+| Keld puts his whole family in the Inner Ward | where each person lives | guess "lives with you" from a shared `home_door` |
+| "Your wife… you care for *them*" | each person's pronoun | guess the pronoun from "wife"/"son" |
+| Keld invents "six days without work" | what to say when a fact is hidden | another always-on rule |
+
+Each patch fixes one case and leaves the next hole open. The `home_door` one would also have been
+wrong: `home_door` is the place you knock (Keld's is the whole `antitheis_outer_ring`), so every
+Outer Ring neighbour would have counted as living with him.
+
+## 2. Three layers, each fact in one place
+
+1. **World graph: the truth.** People, homes, places, factions, and typed links between them.
+   Written by you, checked by code, never extracted by the model. Prompt sentences about who is
+   who, who lives where and who is alive are **generated from it**.
+2. **Knowledge items: what someone might say.** Prose, gated as now (scope, trust, flags). A hidden
+   item can carry a **cover line** (section 6).
+3. **Persona: voice and inner life only.** No facts, no specific events. A persona that points at
+   a secret ("the worst stretch you ever had") hands that pointer to the secret's cover line.
+
+The graph is what is **true**. Each NPC sees a gated slice of it, and may believe things that
+aren't (doubt, the cover-up story, a lie the player told them). Because the truth is written down,
+code can tell when a belief is false, which is what the mystery and gaslighting both need.
+
+**Not a graph database.** The graph lives in the JSON files we already have and loads into memory
+at startup. For 66 people a database (Neo4j and the like) would add a server and nothing else.
+
+## 3. Nodes
+
+| Node | Where it lives today | New |
+|---|---|---|
+| **Person** | `Data/World/npcs/*.json` | `pronouns`, `alive`, `home`, `works_at` |
+| **Home** (a dwelling) | nowhere | `Data/World/homes.json` |
+| **Place** | `locations.json` | nothing |
+| **Faction / House** | `faction:` tags in `knowledge_tags.json` | nothing |
+
+### Person: new fields
+
+```json
+{
+  "id": "keld_hevrath",
+  "age": 42,
+  "pronouns": "he",
+  "alive": true,
+  "home": "hevrath_house",
+  "works_at": ["hiring_yard"],
+  "knowledge_tags": ["faction:...", "..."]
+}
+```
+
+- **`pronouns`**: `he`, `she` or `they`. Set once, used everywhere: people block, gossip, labels,
+  the player's board.
+- **`alive`**: defaults to true. A dead person can still be in the graph (and in others'
+  relationships), which is how "your late wife" works (section 5). Optional `died`: a timeline
+  reference, once the timeline exists (knowledge_gate.md 12b).
+- **`home`**: a home id. People who share a home live together; that's a lookup, not a guess.
+- **`works_at`**: place ids. Optional.
+- Faction membership stays as `faction:` tags; the graph reads them as member-of links.
+
+### Home
+
+```json
+{ "id": "hevrath_house", "label": "the Hevrath house", "place": "antitheis_outer_ring" }
+```
+
+Homes are a separate node because a household isn't a place: several homes share a district, and
+someone can live in one home and work at another place (Rulvra lives in at House Corruthis).
+`home_door` stays as it is (it drives knocking); the validator checks it agrees with the home's place.
+
+## 4. Edges: relationships
+
+The relationship record from knowledge_gate.md 12c, with four additions:
+
+```json
+{
+  "npc_id": "krad_carantis",
+  "types": ["husband"],
+  "warmth": 0.95,
+  "trust": 0.95,
+  "status": "current",
+  "disclosure": "secret", "trust_required": 0.85,
+  "notes": [ ... ]
+}
+```
+
+- **`status`**: `current` (default) or `former`. A tie that ended: "your former employer", "you were
+  married once". Pair checks still apply; both sides should agree it's former.
+- **`disclosure`** and **`trust_required`** on the tie itself, same meaning as on a memory. Today
+  the people block tells the model "Krad: your husband" with no hint to keep it quiet, though
+  Krad hides that Kira exists. A guarded or secret tie is listed with that instruction attached.
+- **New words:**
+  - `patron` ↔ `protégé` (checked pair): someone who funds or protects you without employing you.
+  - `client` (one-sided, like `regular`): someone you make or work for. Kira lists her clients;
+    they don't need a word back.
+  - `lover` ↔ `lover`: secret by default unless authored otherwise.
+
+### Dead versus former
+
+They're kept apart because they're different facts:
+
+- the **tie** ended → `status: "former"` on the relationship;
+- the **person** died → `alive: false` on the person. The relationship still says `wife`; the line
+  reads "your late wife".
+
+So widowed and divorced come out differently with no extra words.
+
+## 5. How the graph reaches the prompt
+
+The [PEOPLE IN YOUR LIFE] block is generated from graph lookups. The model gets nothing to infer:
+
+```
+- Rulvra (45), your wife. She lives in at House Corruthis and comes home when she can.
+  You care for her deeply and trust her completely.
+- Leni (15), your daughter. She lives with you. You care for her deeply...
+- Varo, your former employer. You don't like him.
+- Krad (28), your husband. You keep this hidden from anyone you don't trust completely.
+```
+
+(Illustrative lines from different NPCs' blocks; Varo is a made-up example.)
+
+- **lives with you**: same `home`. Otherwise, where they live, from their home's label.
+- **she / he / they**: from `pronouns`.
+- **your late …** / **your former …**: from `alive` and `status`.
+- **keep this hidden**: from the tie's disclosure, compared with trust in the player (same
+  wording rules as [HOLDING BACK]).
+
+Which people appear stays as in 12c: family, household and (new) lovers always; others when named.
+
+## 6. Cover lines: what hidden means
+
+When the gate hides an item from this player, today it simply disappears, and the model fills the
+gap. Instead, an item can carry a `cover`:
+
+```json
+{
+  "content": "When Emrek was still small and Solem could barely walk, I didn't get work for three weeks. ...",
+  "disclosure": "guarded", "trust_required": 0.7,
+  "cover": "Had a bad patch once, when the boys were small. Don't care to go into it."
+}
+```
+
+(Keld's real memory, shortened; the cover is an example to show the shape.)
+
+- If the item is in scope and relevant but hidden by trust, the prompt gets the cover line under
+  [IF IT COMES UP], not nothing.
+- The cover is the NPC's deliberate public face, so it can be a hint for a sharp detective (Kira's
+  "after everything else was taken" becomes her secret's cover, on purpose).
+- No cover → hidden as today. Covers are authored for items a persona alludes to, and for case
+  secrets where the deflection matters.
+
+## 7. The player's board
+
+The graph can also be shown to the player, a detective's board, but **never the truth graph**. The
+player's board is a separate graph built only from what they've learned:
+
+- every edge on it has a **source** (who told them, or what they found) and a **certainty**;
+- an NPC's lie or the cover-up story puts a **false edge** on the board, exactly as the player was
+  told it. Finding the contradiction is the game;
+- two sources disagreeing shows the edge as **contested**;
+- nothing the player hasn't discovered appears, so it can't spoil the case.
+
+Data: a discovery (`reveals_flag`, journal entry) can add an edge, `{subject, relation, object,
+source}`. In the console this is a `board` command listing what you know about each person; a
+drawn graph belongs to the Unity front end later. It builds on the case files and clue graph, so
+it comes after them.
+
+## 8. Validator additions
+
+- every person has `pronouns` (warning during rollout, error after);
+- `home` and `works_at` resolve; `home_door` agrees with the home's place;
+- `former` pairs agree both ways; a secret tie isn't public on the other side without reason
+  (warning);
+- a `cover` only on gated items;
+- a dead person isn't scheduled anywhere and has no `home_door`.
+
+## 9. Build order
+
+1. Fields and loader: `pronouns`, `alive`, `home`, `works_at`, `homes.json`, relationship
+   `status` / `disclosure`, new words. Validator.
+2. People block generated from the graph (section 5). Tests.
+3. Cover lines in the gate and prompt (section 6). Tests.
+4. Re-run the pilot battery on Keld, Kira and Sicart with the graph filled in for them; compare.
+5. Rollout to the 63, filling graph fields as each record is restructured.
+6. Later, with the case files: the player's board.
+
+## 10. Open questions
+
+1. **Lovers in the people block:** always listed (with "keep this hidden"), or only when named?
+   Proposed: always, since they're as present in someone's mind as family.
+2. **Cover lines:** you write them, or I draft them from each persona for you to edit?
+3. **Krad and Kira live apart** (`krad_rooms` vs `tailors_bridge`). Deliberate (he keeps her
+   existence quiet), or should they share a home?
