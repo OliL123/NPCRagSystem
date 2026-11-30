@@ -370,6 +370,86 @@ Each step is its own commit you can review.
 Trust that can actually rise (the next phase 1 item) plugs straight into `trust_required`. The
 gate works without it, but until trust moves, `guarded` items stay guarded.
 
+## 12b. Depth, age and time (added 2026-11-30)
+
+Tags were yes-or-no: you know about medicine or you don't. Real knowledge has depth, fades, and
+depends on when you were born. Agreed: subject levels and hazy knowledge. Proposed: age and a
+timeline.
+
+### Subject levels (agreed)
+
+A new tag kind, `field:<subject>:<level>`, with three levels:
+
+| Level | Meaning | Example |
+|---|---|---|
+| 1 | everyday: what anyone who's around it picks up | Wynn on medicine |
+| 2 | trained or schooled | Leni studying for her exams; Eluned the folk healer |
+| 3 | expert, or Collegium-level | Father Sagart, a former physician; Mira on biology |
+
+Items ask for a minimum: `"known_by": ["field:medicine>=2"]`. Only fields that matter to the game
+get levels (medicine, faith, law and the Excision, a few trades). Levels are yours to set; I'd only
+propose starting values.
+
+### Hazy knowledge (agreed)
+
+One level short means half-knowing, not knowing nothing:
+
+- **At or above the level:** the item is known, as written.
+- **One level short:** the item arrives as *hazy*, under "you only half-know these". If the item
+  has a `gist`, that's what they get instead: the version a half-informed person would actually
+  say ("Father Sagart says a fever's the body fighting something off"). Without a gist, the full
+  text with the hazy framing.
+- **Two or more short:** not known at all.
+
+The same hazy treatment already exists for faded memories of the player, so "slight memory" and
+"loosely knows" end up as one mechanism.
+
+### Age (proposed)
+
+65 of the 66 NPCs already have an `age`. Two uses, neither needing hand-tagging:
+
+- **Age bands, computed:** `age:child` (under 13), `age:youth` (13–19), `age:adult`, `age:elder`
+  (60+). Items can target a generation ("the old names said at year-turn").
+- **Lived through it or not:** an item about the past carries `years_ago`. Someone at least ten
+  years older than that remembers it first-hand; anyone younger knows it only as something they
+  were told (shown as hearsay), and only if they're in its `known_by` at all.
+
+### Timeline (proposed)
+
+A timeline is a list of events, each one a knowledge item with time and place attached:
+
+```json
+{
+  "id": "case.chase_on_the_bridge",
+  "content": "Two young men from the Inner Ward came running onto Tailor's Bridge, a woman after them.",
+  "when": { "day": 0, "hour": 23 },
+  "where": "tailors_bridge",
+  "present": ["kira_carantis"],
+  "known_by": ["group:bridge_witnesses"],
+  "known_from_day": 1,
+  "disclosure": "secret", "trust_required": 0.7
+}
+```
+
+- **`when`**: a game day and hour for recent events (day 0 is the night before the game starts),
+  or `years_ago` for history.
+- **`present`**: who was there. They know it first-hand, automatically.
+- **`known_from_day`**: when word reached everyone else in `known_by`. That's how news spreads:
+  the Outer Ring on day 1, the Inner Ward on day 2, Carvallen days later.
+
+**Who works out the relationships between times: code, not the model.** 8B models are poor at
+temporal reasoning ("was the rail broken before or after?", "how long ago was that?"), so they
+aren't asked to do it. Code does the arithmetic and hands the model the answer:
+
+- every event an NPC knows is rendered **in order**, each with a phrase relative to *now* and to
+  the NPC's own life: "last night", "three nights ago", "about twenty years back, when you were
+  young", "before you were born". This extends the `{when}` mechanism already in the code.
+- when events are related, the order is **explicit in the prompt**, so the model reads the
+  sequence instead of inferring it.
+- for the hard questions in a mystery (where was someone at eleven, does an alibi hold?), the
+  timeline is data code can query directly. Later, the claim detector can check what the player or
+  an NPC says against it, which is the kind of contradiction-catching a detective game needs.
+
 ## 12. Decisions
 
 **Settled (2026-11-27):**
