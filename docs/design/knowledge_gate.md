@@ -450,6 +450,77 @@ aren't asked to do it. Code does the arithmetic and hands the model the answer:
   timeline is data code can query directly. Later, the claim detector can check what the player or
   an NPC says against it, which is the kind of contradiction-catching a detective game needs.
 
+## 12c. Relationships and factions (added 2026-11-30)
+
+**Why:** Keld's record already lists Rulvra and all four children, but relationship records never
+reached the prompt (only gossip used them), so asked about his family he invented a son. 53 of 66
+NPCs have relationship records (139 links), each with only a 0–1 trust and gossip settings; 21
+links are one-way.
+
+### What a relationship holds
+
+```json
+{
+  "npc_id": "rulvra_hevrath",
+  "types": ["wife"],
+  "warmth": 0.9,
+  "trust": 0.95,
+  "notes": [
+    { "content": "My wife Rulvra is a nanny at House Corruthis in the Inner Ward. She lives there and gets home when she can. I understand why. I do not have to like it.",
+      "disclosure": "guarded", "trust_required": 0.4 }
+  ]
+}
+```
+
+- **`types`**: one or more, in plain words: wife, husband, spouse, partner, mother, father, parent,
+  son, daughter, child, brother, sister, sibling, kin, household, friend, colleague, employer,
+  employee, answers_to, rival, enemy, neighbour, regular, contact, mentor, student. Plain words
+  because the data has no gender field; code maps them to pairs it can check (wife/husband/spouse ↔
+  spouse, son/daughter/child ↔ mother/father/parent, brother/sister/sibling ↔ sibling).
+- **`warmth`**, -1 to 1: how they feel about the person. Kept separate from **`trust`** (0 to 1,
+  already there), because one number can't hold "I love my son and don't trust what he's up to".
+- **`notes`**: your writing for anything with real depth. Each note is a knowledge item (it can
+  be guarded or secret), and notes only enter the gate when that person is in play (below), so
+  they don't swell every prompt.
+- Existing `confide`, `last_contact` and `shared_secrets` (gossip) are unchanged.
+
+### How it reaches the prompt
+
+A **[PEOPLE IN YOUR LIFE]** block, built in code:
+
+- **Always:** family and household (wife, son, daughter, sibling, kin, household…), with ages taken
+  from the other person's own record: "Leni (15): your daughter. You care for her deeply and trust
+  her completely."
+- **Only when they come up:** everyone else, when the player's line or the last couple of turns
+  mention them by name.
+- **Notes** of the people included go through the gate like any memory, so a guarded note shows as
+  something they're holding back, or not at all, by trust.
+
+### Factions
+
+A new tag kind for allegiance, which neither `family:` (blood) nor `trade:` (work) covers: who someone
+serves or belongs to. `faction:house_corruthis` (Halden, Corvane), `faction:excision` (Veldael),
+`faction:city_watch` (Caradek), `faction:collegium`, `faction:undermarket` (Loba's people),
+`faction:dreamers` (the group meeting at the Worn Lintel). Same rules as any tag: listed in
+`knowledge_tags.json`, used in `known_by`.
+
+### Validator
+
+- relationship types must be from the list;
+- family pairs must match both ways (Keld lists Rulvra as wife → Rulvra must list Keld as husband or spouse);
+- warn on one-way links (21 today).
+
+### Pilot
+
+Keld, Kira and Sicart are restructured first, each fact said once:
+
+- **persona_base:** inner life only (who they are, how they act, what drives them).
+- **world_memories:** facts.
+- **relationships:** people, with types, warmth and notes.
+- **One home per fact:** where a fact was said twice, it keeps one home and the copy goes.
+
+You review the before and after records side by side, plus a test run, before the other 63.
+
 ## 12. Decisions
 
 **Settled (2026-11-27):**
