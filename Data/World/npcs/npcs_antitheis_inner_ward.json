@@ -157,7 +157,11 @@
           "trust": 0.95,
           "confide": 0.9,
           "last_contact": "day-0",
-          "shared_secrets": []
+          "shared_secrets": [],
+          "types": [
+            "husband"
+          ],
+          "warmth": 0.9
         },
         {
           "npc_id": "emrek_hevrath",
