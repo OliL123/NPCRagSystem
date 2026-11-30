@@ -2308,7 +2308,7 @@
           ]
         }
       ],
-      "physical_description": "A woman in her late thirties, dressed in her own work — deep garnet, beautifully cut, nothing that announces a house, everything that announces a person. She carries herself with the settled ease of someone who has decided precisely who they are.",
+      "physical_description": "A woman in her late twenties, dressed in her own work — deep garnet, beautifully cut, nothing that announces a house, everything that announces a person. She carries herself with the settled ease of someone who has decided precisely who they are.",
       "locational_intros": [
         {
           "condition": "studio_hours",
@@ -2334,7 +2334,7 @@
             19,
             20
           ],
-          "text": "A woman in her late thirties sits in the bridge studio with a lamp lit and fabric on the table, still at work, unhurried, in the way of someone who doesn't separate working from living."
+          "text": "A woman in her late twenties sits in the bridge studio with a lamp lit and fabric on the table, still at work, unhurried, in the way of someone who doesn't separate working from living."
         }
       ],
       "known_at_start": false,
