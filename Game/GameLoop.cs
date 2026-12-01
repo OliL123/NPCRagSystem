@@ -423,6 +423,8 @@ public class GameLoop
     {
         bool hasMotte = locId == "sleeping_hound_bar";
         int npcOffset = hasMotte ? 1 : 0;
+        // The same menu as data, for front ends with buttons (sent at the end as a state snapshot).
+        var options = new List<MenuOption>();
 
         var flavour = _locationRegistry.GetFlavourText(locId, _gameStateManager.CurrentHour, npcsHere.Count > 0);
 
@@ -439,6 +441,7 @@ public class GameLoop
         {
             var motteLabel = _mottePetCount >= 4 ? "Motte (ignoring you)" : "Pet Motte";
             _view.Line($"  1. {motteLabel}");
+            options.Add(new MenuOption(1, "pet", motteLabel, "motte"));
         }
 
         // NPCs in an active happening are shown under it, not loose in the room.
@@ -448,7 +451,10 @@ public class GameLoop
         if (loosePeople.Count > 0)
         {
             for (int i = 0; i < loosePeople.Count; i++)
+            {
                 _view.Line($"  {i + 1 + npcOffset}. {GetNpcLabel(loosePeople[i])}");
+                options.Add(new MenuOption(i + 1 + npcOffset, "person", GetNpcLabel(loosePeople[i]), loosePeople[i].Id));
+            }
         }
         else if (!hasMotte && activeHappenings.Count == 0)
         {
@@ -475,19 +481,23 @@ public class GameLoop
                 if (isGate && !_playerStateManager.HasFlag("gate_north_cleared"))
                 {
                     _view.Line(Style.Dim, $"  {i + 1 + totalPeople}. → {connLoc?.Name}  (speak to the sergeant first)");
+                    options.Add(new MenuOption(i + 1 + totalPeople, "exit", $"{connLoc?.Name} (speak to the sergeant first)", location.ConnectedLocations[i], Available: false));
                 }
                 else if (isGate)
                 {
                     _view.Line(Style.Exit, $"  {i + 1 + totalPeople}. → {connLoc?.Name}  ({travelTime})");
+                    options.Add(new MenuOption(i + 1 + totalPeople, "exit", $"{connLoc?.Name} ({travelTime})", location.ConnectedLocations[i]));
                 }
                 // Closed locations are shown faded and can't be entered until they open.
                 else if (connLoc != null && !connLoc.IsOpenAt(_gameStateManager.CurrentHour))
                 {
                     _view.Line(Style.Dim, $"  {i + 1 + totalPeople}. → {connLoc.Name}  (closed)");
+                    options.Add(new MenuOption(i + 1 + totalPeople, "exit", $"{connLoc.Name} (closed)", location.ConnectedLocations[i], Available: false));
                 }
                 else
                 {
                     _view.Line($"  {i + 1 + totalPeople}. → {connLoc?.Name ?? location.ConnectedLocations[i]}  ({travelTime})");
+                    options.Add(new MenuOption(i + 1 + totalPeople, "exit", $"{connLoc?.Name ?? location.ConnectedLocations[i]} ({travelTime})", location.ConnectedLocations[i]));
                 }
             }
         }
@@ -501,6 +511,7 @@ public class GameLoop
             for (int i = 0; i < knockDoors.Count; i++)
             {
                 _view.Line(Style.Dim, $"  {afterExits + i + 1}. Knock on {knockDoors[i].label}");
+                options.Add(new MenuOption(afterExits + i + 1, "knock", $"Knock on {knockDoors[i].label}", null));
             }
         }
 
@@ -516,10 +527,12 @@ public class GameLoop
                     ? $"  ({folk.Count} {(folk.Count == 1 ? "person" : "people")} here)"
                     : "";
                 _view.Line(Style.Door, $"  {afterKnock + i + 1}. → check out {h.Label}{hint}");
+                options.Add(new MenuOption(afterKnock + i + 1, "happening", $"check out {h.Label}{hint}", h.Id));
             }
         }
 
         _view.Line();
+        _view.State(Snapshot("location", options, description: flavour));
     }
 
     // NPCs who can be roused at this location right now: their home_door is here and they
@@ -988,6 +1001,7 @@ public class GameLoop
         {
             var known = IsNpcKnown(who);
             _view.Line(Style.Speaker, known ? $"\n--- Speaking with {who.Name} ---" : "\n--- Speaking with someone ---");
+            _view.State(ConversationSnapshot(who));
 
             // When roused at the door, the knock already set the scene, and the NPC is home and
             // off-schedule — describing them at their daytime work would be wrong, so skip the
@@ -1029,6 +1043,7 @@ public class GameLoop
             // leaving) further down.
             await _pipeline.FlushPendingMemoryWorkAsync(npc.Id);
 
+            _view.State(ConversationSnapshot(npc));
             _view.Write(Style.Prompt, "You: ");
 
             var input = _view.ReadLine()?.Trim();
@@ -1510,6 +1525,25 @@ public class GameLoop
         }
 
     }
+
+    // ── State snapshots for front ends (Game/IO/GameSnapshot.cs) ───────────────
+    private GameSnapshot Snapshot(string mode, IReadOnlyList<MenuOption>? options = null,
+        TalkingTo? talking = null, string? description = null)
+    {
+        var g = _gameStateManager;
+        var loc = _locationRegistry.GetLocation(g.CurrentLocation);
+        return new GameSnapshot(
+            mode,
+            new GameTime(g.CurrentDay, g.CurrentHour, g.CurrentMinute,
+                WorldContext.DayNameFromDay(g.CurrentDay), WorldContext.WeatherFromDay(g.CurrentDay).ToString()),
+            loc == null ? null : new PlaceInfo(loc.Id, loc.Name, description),
+            options ?? Array.Empty<MenuOption>(),
+            talking,
+            _playerStateManager.Journal.Select(j => new JournalLine(j.Day, j.Text, j.Source)).ToList());
+    }
+
+    private GameSnapshot ConversationSnapshot(NpcState who) =>
+        Snapshot("conversation", talking: new TalkingTo(who.Id, GetNpcLabel(who), IsNpcKnown(who)));
 
     private void PrintError(string message)
     {

@@ -9,7 +9,7 @@ namespace NPCRAGSystem.Game.IO;
 
 // The game over a local socket, for a front end in another process (Unity). One JSON object per
 // line, both ways (docs/design/engine_protocol.md):
-//   engine → client: hello, line, write, speech, speech_end, thinking, input_request, bye
+//   engine → client: hello, line, write, speech, speech_end, thinking, input_request, state, bye
 //   client → engine: input
 // Listens on 127.0.0.1 only: the player's own machine, never the network.
 public sealed class NetworkGameView : IGameView, IDisposable
@@ -26,6 +26,7 @@ public sealed class NetworkGameView : IGameView, IDisposable
 	{
 		DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
 		Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+		PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,   // snapshot fields: day, weekday, menu "number"…
 	};
 
 	// One message from the engine. Only the fields a type uses are sent.
@@ -35,7 +36,8 @@ public sealed class NetworkGameView : IGameView, IDisposable
 		[property: JsonPropertyName("text")] string? Text = null,
 		[property: JsonPropertyName("actions")] bool? Actions = null,
 		[property: JsonPropertyName("on")] bool? On = null,
-		[property: JsonPropertyName("protocol")] int? Protocol = null);
+		[property: JsonPropertyName("protocol")] int? Protocol = null,
+		[property: JsonPropertyName("state")] GameSnapshot? State = null);
 
 	private NetworkGameView(TcpClient client)
 	{
@@ -100,6 +102,8 @@ public sealed class NetworkGameView : IGameView, IDisposable
 		try { return _inputs.Take(); }
 		catch (InvalidOperationException) { return "quit"; }   // completed: client gone
 	}
+
+	public void State(GameSnapshot snapshot) => Send(new Event("state", State: snapshot));
 
 	public void Bye() => Send(new Event("bye"));
 

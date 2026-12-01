@@ -48,4 +48,8 @@ public interface IGameView
 
 	// One line of player input; null when input has ended.
 	string? ReadLine();
+
+	// The current situation as data (location, menu options, who you're talking to, time,
+	// journal), for front ends that draw it. Text front ends can ignore it.
+	void State(GameSnapshot snapshot);
 }

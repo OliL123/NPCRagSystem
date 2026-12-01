@@ -92,6 +92,9 @@ public sealed class ConsoleGameView : IGameView
 
 	public string? ReadLine() => Console.ReadLine();
 
+	// The console already printed all of it as text.
+	public void State(GameSnapshot snapshot) { }
+
 	private static void Coloured(Style style, Action write)
 	{
 		var colour = ColourOf(style);

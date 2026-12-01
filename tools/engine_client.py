@@ -44,6 +44,16 @@ def main():
             text = e.get("text", "")
             if text.strip():
                 print(f"{t.upper():6}  [{e.get('style')}] {text.strip()}")
+        elif t == "state":
+            s = e["state"]
+            tm = s["time"]
+            where = (s.get("place") or {}).get("name", "?")
+            opts = "; ".join(f"{o['number']}={o['kind']}:{o['label']}{'' if o.get('available', True) else ' (unavailable)'}"
+                             for o in s.get("options", []))
+            talk = s.get("talking")
+            who = f" talking to {talk['label']}{' (known)' if talk.get('known') else ''}" if talk else ""
+            print(f"STATE   {s['mode']} @ {where}, {tm['weekday']} day {tm['day']} {tm['hour']:02}:{tm['minute']:02}{who}"
+                  + (f" | {opts}" if opts else "") + f" | journal {len(s.get('journal', []))}")
         elif t == "thinking":
             print(f"THINK   {'on' if e.get('on') else 'off'}")
         elif t == "input_request":

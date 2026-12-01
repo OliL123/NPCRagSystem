@@ -125,6 +125,28 @@ public static class NetworkTests
 				c.Dispose();
 			}
 		});
+		T.Run("state arrives as data: place, options with their numbers, time, journal", () =>
+		{
+			var (view, c) = Connect();
+			using (view) using (c)
+			{
+				c.Next();
+				view.State(new GameSnapshot("location",
+					new GameTime(1, 8, 0, "Monday", "mild and overcast"),
+					new PlaceInfo("sleeping_hound_bar", "The Sleeping Hound", "The bar is quiet."),
+					new[]
+					{
+						new MenuOption(2, "person", "A heavy-set man", "corin_maret"),
+						new MenuOption(4, "exit", "The Kitchen (closed)", "sleeping_hound_kitchen", Available: false),
+					},
+					null,
+					new[] { new JournalLine(1, "Krad writes under the name Kraps.", "Krad") }));
+				var line = c.In.ReadLine()!;
+				T.True(line.Contains("\"type\":\"state\"") && line.Contains("\"weekday\":\"Monday\"")
+					&& line.Contains("\"number\":4") && line.Contains("\"available\":false")
+					&& line.Contains("\"kind\":\"person\"") && !line.Contains("\"talking\""), line);
+			}
+		});
 		T.Run("unknown or malformed client messages are ignored", () =>
 		{
 			var (view, c) = Connect();

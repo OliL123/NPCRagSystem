@@ -48,6 +48,7 @@ One JSON object per line (UTF-8, `\n`), both ways. Fields a message doesn't use 
 | `speech_end` | | the reply is complete |
 | `thinking` | `on` | the NPC is thinking (`true`) / has started speaking or given up (`false`) |
 | `input_request` | | the engine is waiting for the player's next line |
+| `state` | `state` | the current situation as data (below): sent with every location view and every conversation turn |
 | `bye` | | the game has ended (saved); the engine exits |
 
 **Front end → engine**
@@ -58,6 +59,35 @@ One JSON object per line (UTF-8, `\n`), both ways. Fields a message doesn't use 
 
 Anything else is ignored. If the front end disconnects, the engine treats it as `quit`: it saves
 and exits. Lines sent before disconnecting are still played.
+
+## State
+
+Sent alongside the text, so a front end can draw panels and buttons instead of (or as well as) a
+text log. Field names are snake_case.
+
+```json
+{"type":"state","state":{
+  "mode":"location",
+  "time":{"day":1,"hour":8,"minute":0,"weekday":"Monday","weather":"mild and overcast"},
+  "place":{"id":"sleeping_hound_bar","name":"The Sleeping Hound","description":"The bar is quiet at this hour..."},
+  "options":[
+    {"number":1,"kind":"pet","label":"Pet Motte","id":"motte","available":true},
+    {"number":2,"kind":"person","label":"A heavy-set man","id":"corin_maret","available":true},
+    {"number":5,"kind":"exit","label":"The Kitchen (nearby)","id":"sleeping_hound_kitchen","available":true}
+  ],
+  "journal":[]
+}}
+```
+
+- **`mode`**: `location` (the menu is live) or `conversation` (talking; `options` is empty and
+  `talking` says to whom: `{"id":…,"label":"a lean, weathered day-labourer","known":false}`).
+- **`options`**: every choice on the location menu. **To pick one, send its `number` as input**,
+  exactly as typing it would. `kind` is `person`, `exit`, `knock`, `happening` or `pet`.
+  `available: false` marks a closed place or a locked way (shown, not enterable).
+- **`id`** on a person is their NPC id, so a front end can pick a portrait. **Never display it**:
+  for someone the player hasn't met, the `label` is all the player knows.
+- **`journal`**: everything the player has noted so far (`day`, `text`, `source`).
+- Typed commands (`look`, `time`, `journal`, `leave`, free-text dialogue) work as before.
 
 ## Styles
 
@@ -190,6 +220,6 @@ is on, and an input box that is enabled on `input_request` and calls `Send`.
 ## Not yet
 
 - One front end per engine process; no reconnect (a dropped connection ends the game, saved).
-- Structured game state (current location, people present, exits, journal, the people board)
-  only arrives as text today. A front end that wants buttons and panels instead of a text log
-  will want `state` messages alongside the text; that's the next protocol version.
+- Two sub-menus still arrive as text only: the people inside a happening ("check out the hiring
+  crowd") and the numbered list after `move`. Knock options carry no id yet.
+- The people board (who's who) isn't built yet; when it is, it joins the state.
