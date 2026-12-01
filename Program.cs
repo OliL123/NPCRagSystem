@@ -198,6 +198,17 @@ try
     var scarTissueCompressor = new ScarTissueCompressor(utilityLlm);
     var selfCritiqueService = new SelfCritiqueService(critiqueLlm);
     gossipService = new GossipService(utilityLlm, npcRegistry, npcMemoryManager, locationRegistry, pendingGossipStore);
+
+    // Time passing: moods drift back to normal, and word that has travelled far enough arrives.
+    gossipService.Rules = await NPCRAGSystem.Configuration.GossipRules.LoadAsync(Path.Combine(worldPath, "gossip.json"));
+    var moodRules = await NPCRAGSystem.Configuration.MoodRules.LoadAsync(Path.Combine(worldPath, "moods.json"));
+    var timeGossip = gossipService; var timeNpcs = npcRegistry; var timeState = gameStateManager;
+    gameStateManager.OnTimePassed = async (minutes, dayChanged) =>
+    {
+        MoodSettler.Settle(timeNpcs.GetAllNpcs(), minutes, moodRules);
+        if (dayChanged) await timeGossip.DeliverDueAsync(timeState.CurrentDay, systemConfig.LogGossip);
+    };
+    await gossipService.DeliverDueAsync(gameStateManager.CurrentDay, systemConfig.LogGossip);
     var claimDetector = new ClaimDetector(utilityLlm);
 
     // ── Ingestion ─────────────────────────────────────────────────────────────

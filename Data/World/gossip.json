@@ -1,0 +1,6 @@
+{
+  "_comment": "How long word takes to travel. Gossip only ever passes along relationships (someone tells a person they know). People who share a district (their district: tags, i.e. one community) hear it at once; someone elsewhere in the same town hears it this many days later; another town later still. So the Outer Ring can keep something from the Inner Ward for a while, and only through the people who actually connect them.",
+  "same_district_days": 0,
+  "same_town_days": 1,
+  "other_town_days": 2
+}

@@ -1,0 +1,17 @@
+{
+  "_comment": "How fast feelings drift back to each NPC's own normal (their baseline_emotional_state / baseline_physical_state) as game time passes. Half-lives in game hours: after one half-life, half of the gap to their normal is gone; after two, three quarters. Anger cools fast, grief takes about a week. A state that's missing or 0 doesn't settle on its own (hunger, exhaustion and illness follow the day and the story instead). Feelings: fear, grief, hope, suspicion, anger, anxiety, disgust, guilt. Physical: exhaustion, pain, intoxication, hunger, illness.",
+  "emotional_half_life_hours": {
+    "anger": 3,
+    "fear": 4,
+    "disgust": 6,
+    "anxiety": 8,
+    "hope": 24,
+    "suspicion": 48,
+    "guilt": 72,
+    "grief": 168
+  },
+  "physical_half_life_hours": {
+    "intoxication": 3,
+    "pain": 48
+  }
+}

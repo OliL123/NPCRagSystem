@@ -66,10 +66,14 @@ public class GameStateManager : IGameState
         set => _state.CurrentLocation = value;
     }
 
+    // Things that happen as time passes (moods settling, gossip arriving): (minutes, dayChanged).
+    public Func<int, bool, Task>? OnTimePassed { get; set; }
+
     public async Task AdvanceDayAsync(int days = 1, bool persist = true)
     {
         _state.CurrentDay += days;
         _npcMemoryManager.DecayMemories(_state.CurrentDay);
+        if (OnTimePassed != null) await OnTimePassed(days * 24 * 60, true);
         Console.WriteLine($"[time] Day {_state.CurrentDay}, {_state.CurrentHour:D2}:{_state.CurrentMinute:D2} — {WorldContext.WeatherFromDay(_state.CurrentDay)}");
         if (persist) await SaveAsync();
     }
@@ -89,6 +93,7 @@ public class GameStateManager : IGameState
             _state.CurrentDay += newDay;
             _npcMemoryManager.DecayMemories(_state.CurrentDay);
         }
+        if (OnTimePassed != null) await OnTimePassed(minutes, dayWrapped);
 
         if (persist) await SaveAsync();
         return dayWrapped;

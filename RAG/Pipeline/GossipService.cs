@@ -1,3 +1,4 @@
+using NPCRAGSystem.Configuration;
 using NPCRAGSystem.Ingestion;
 using NPCRAGSystem.State.Managers;
 using NPCRAGSystem.State.Repositories;
@@ -20,13 +21,15 @@ public class GossipService
     private const float HearsayPenalty      = 0.60f; // fidelity multiplier for secondhand knowledge
     private const float CredibilityMult     = 0.85f; // credibility multiplier (source vouches but it's still hearsay)
     private const float FidelityCap         = 0.55f; // hearsay can't be more reliable than this
-    private const int   CrossSettlementDays = 1;     // travel time before far-off gossip can land
 
     private readonly ILlmService _llm;
     private readonly INpcRegistry _npcRegistry;
     private readonly INpcMemoryManager _npcMemoryManager;
     private readonly ILocationRegistry _locationRegistry;
     private readonly PendingGossipStore _pendingGossip;
+
+    // How long word takes to travel (Data/World/gossip.json).
+    public GossipRules Rules { get; set; } = new();
 
     public GossipService(
         ILlmService llm,
@@ -123,6 +126,10 @@ public class GossipService
             if (string.IsNullOrEmpty(targetRegion) && !string.IsNullOrEmpty(target.HomeDoor))
                 targetRegion = _locationRegistry.GetLocation(target.HomeDoor)?.Region;
             var sameSettlement = !string.IsNullOrEmpty(sourceRegion) && sourceRegion == targetRegion;
+            // Word spreads at once only within a community (a shared district); the rest of the
+            // town hears it later, other towns later still. Without district tags, the town is
+            // the community, as before.
+            var delayDays = DelayDays(source, target, sameSettlement, Rules);
 
             var deferred = new List<PendingGossip>();
 
@@ -132,7 +139,7 @@ public class GossipService
                 var fidelity = MathF.Min(original.Fidelity * HearsayPenalty * rel.Trust, FidelityCap);
                 var credibility = MathF.Min(original.Credibility * CredibilityMult * rel.Trust, 0.85f);
 
-                if (sameSettlement)
+                if (delayDays == 0)
                 {
                     var gossip = new NpcMemory
                     {
@@ -168,7 +175,7 @@ public class GossipService
                         Nature              = MemoryNature.Rumour,
                         SourceName          = source.Name,
                         CreatedDay          = currentDay,
-                        DeliverableAfterDay = currentDay + CrossSettlementDays,
+                        DeliverableAfterDay = currentDay + delayDays,
                     });
                 }
             }
@@ -178,12 +185,54 @@ public class GossipService
                 await _pendingGossip.EnqueueRangeAsync(deferred);
                 if (log)
                 {
-                    ConsoleEx.Dim($"[gossip] {deferred.Count} item(s) queued for {target.Name} (different settlement)");
+                    ConsoleEx.Dim($"[gossip] {deferred.Count} item(s) queued for {target.Name} (arrives in {delayDays} day(s))");
                 }
             }
 
             rel.LastContact = $"day-{currentDay}";
         }
+    }
+
+    // Days before word from source reaches target: 0 if they share a district (one community),
+    // same_town_days within a town, other_town_days between towns. NPCs without district tags
+    // count the whole town as their community.
+    public static int DelayDays(NpcState source, NpcState target, bool sameTown, GossipRules rules)
+    {
+        static HashSet<string> Districts(NpcState n) => n.KnowledgeTags
+            .Where(t => t.StartsWith("district:", StringComparison.OrdinalIgnoreCase))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!sameTown) return rules.OtherTownDays;
+        var a = Districts(source);
+        var b = Districts(target);
+        if (a.Count == 0 || b.Count == 0 || a.Overlaps(b)) return rules.SameDistrictDays;
+        return rules.SameTownDays;
+    }
+
+    // Queued word that has arrived by now becomes hearsay in the listener's memory. Called as days
+    // pass (and at startup), so nothing queued is ever simply lost.
+    public async Task<int> DeliverDueAsync(int currentDay, bool log = false)
+    {
+        var due = _pendingGossip.DueItems(currentDay);
+        if (due.Count == 0) return 0;
+        foreach (var g in due)
+        {
+            if (_npcRegistry.GetNpc(g.TargetNpcId) == null) continue;
+            _npcMemoryManager.AddMemory(g.TargetNpcId, new NpcMemory
+            {
+                Id              = Guid.NewGuid().ToString("N")[..8],
+                Content         = g.Content,
+                Fidelity        = g.Fidelity,
+                InitialFidelity = g.Fidelity,
+                Credibility     = g.Credibility,
+                DecayWeight     = g.DecayWeight,
+                Nature          = g.Nature,
+                Timestamp       = $"day-{currentDay}",
+                Source          = g.SourceName,
+            }, isPlayerMemory: true);
+            if (log) ConsoleEx.Dim($"[gossip] arrived for {g.TargetNpcId} from {g.SourceName}: \"{g.Content}\"");
+        }
+        await _pendingGossip.RemoveAsync(due);
+        return due.Count;
     }
 
     // Sensitive = the kind of thing shared in confidence, not idle chatter.

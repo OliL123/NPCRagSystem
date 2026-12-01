@@ -30,6 +30,9 @@ CalendarTests.All();
 Console.WriteLine("\nTrust and gaslighting");
 TrustTests.All();
 
+Console.WriteLine("\nMoods settling and gossip travelling");
+MoodGossipTests.All();
+
 Console.WriteLine("\nSettings");
 ConfigTests.All();
 
