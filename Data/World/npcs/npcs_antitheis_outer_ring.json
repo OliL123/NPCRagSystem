@@ -129,6 +129,133 @@
           "disclosure": "guarded",
           "trust_required": 0.7,
           "episode_id": null
+        },
+        {
+          "id": "7e074557",
+          "content": "My folks came in from a village up the north-east road when I was small. The city was taking anyone who could lift. Da was on a building crew inside a week.",
+          "fidelity": 1,
+          "initial_fidelity": 1,
+          "decay_weight": 0,
+          "trauma_tagged": false,
+          "timestamp": "pre-game",
+          "credibility": 1,
+          "nature": "fact"
+        },
+        {
+          "id": "67abb1a0",
+          "content": "Best years I had were running round Da's sites with the other lads. Up the scaffolds the minute the foreman turned his back. Got a clip round the ear for it most days.",
+          "fidelity": 1,
+          "initial_fidelity": 1,
+          "decay_weight": 0,
+          "trauma_tagged": false,
+          "timestamp": "pre-game",
+          "credibility": 1,
+          "nature": "fact"
+        },
+        {
+          "id": "1da26d53",
+          "content": "Da took me onto his crew when I started growing some meat on my bones. Lots of the old heads there showed me the way through the craft, and taught me a little about life too. I miss them a lot, that's for sure. Sometimes when I see one of them around I'll get him a drink if he's up for it, though not many of them are still here.",
+          "fidelity": 1,
+          "initial_fidelity": 1,
+          "decay_weight": 0,
+          "trauma_tagged": false,
+          "timestamp": "pre-game",
+          "credibility": 1,
+          "nature": "fact"
+        },
+        {
+          "id": "1eac87b5",
+          "content": "There's work of mine all over this city. Houses on the Seventh, a long run of the outer wall from when it was still going up. I walk past some of it most days.",
+          "fidelity": 1,
+          "initial_fidelity": 1,
+          "decay_weight": 0,
+          "trauma_tagged": false,
+          "timestamp": "pre-game",
+          "credibility": 1,
+          "nature": "fact"
+        },
+        {
+          "id": "7ce2fe0b",
+          "content": "Some nights I think about taking the lot of them out to the village. Then I pass a wall I put up, or I think what Rulvra earns at Corruthis, and I stay. Gets harder every year.",
+          "fidelity": 1,
+          "initial_fidelity": 1,
+          "decay_weight": 0,
+          "trauma_tagged": false,
+          "timestamp": "pre-game",
+          "credibility": 1,
+          "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.7
+        },
+        {
+          "id": "4e69ecc1",
+          "content": "When I was young there was more work than men. A crew'd take anyone who turned up sober. Now it's ten men for every job in that square, and more coming in every season.",
+          "fidelity": 1,
+          "initial_fidelity": 1,
+          "decay_weight": 0,
+          "trauma_tagged": false,
+          "timestamp": "pre-game",
+          "credibility": 1,
+          "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4
+        },
+        {
+          "id": "c9f9b59a",
+          "content": "Ma and Da went back to the village a few years back. They've a bit of farm out there. Da says his back likes turnips better than stone.",
+          "fidelity": 1,
+          "initial_fidelity": 1,
+          "decay_weight": 0,
+          "trauma_tagged": false,
+          "timestamp": "pre-game",
+          "credibility": 1,
+          "nature": "fact"
+        },
+        {
+          "id": "c4785342",
+          "content": "Dunmar's older than me. Runs a trading post out by the village and keeps an eye on Ma and Da. His kids are near grown. He writes when someone's coming this way. I read slow, so Leni reads them out for me.",
+          "fidelity": 1,
+          "initial_fidelity": 1,
+          "decay_weight": 0,
+          "trauma_tagged": false,
+          "timestamp": "pre-game",
+          "credibility": 1,
+          "nature": "fact"
+        },
+        {
+          "id": "0eb757fd",
+          "content": "Days there's no work I keep my hands busy. Carving, mending, a bit of tin work. I'm not bad at it. Had plenty of practice.",
+          "fidelity": 1,
+          "initial_fidelity": 1,
+          "decay_weight": 0,
+          "trauma_tagged": false,
+          "timestamp": "pre-game",
+          "credibility": 1,
+          "nature": "fact"
+        },
+        {
+          "id": "7384c411",
+          "content": "I carve little animals for Leni out of offcuts. She's kept every one. There's a row of them on her windowsill.",
+          "fidelity": 1,
+          "initial_fidelity": 1,
+          "decay_weight": 0,
+          "trauma_tagged": false,
+          "timestamp": "pre-game",
+          "credibility": 1,
+          "nature": "fact"
+        },
+        {
+          "id": "1e49131c",
+          "content": "I was a bit wild when I was young. Fights, dice, too much drink. Rulvra sorted me out, and once the kids came I didn't want any of that anymore.",
+          "fidelity": 1,
+          "initial_fidelity": 1,
+          "decay_weight": 0,
+          "trauma_tagged": false,
+          "timestamp": "pre-game",
+          "credibility": 1,
+          "nature": "fact",
+          "disclosure": "guarded",
+          "trust_required": 0.4
         }
       ],
       "orphan_memories": [],
@@ -148,6 +275,11 @@
           "notes": [
             {
               "content": "My wife Rulvra is a nanny at House Corruthis in the Inner Ward. She lives there and gets home when she can. I understand why. I do not have to like it.",
+              "disclosure": "guarded",
+              "trust_required": 0.4
+            },
+            {
+              "content": "Rulvra had a stall when I met her. I'd come by after a shift and we'd go back and forth, and she always put a bit extra on my plate. Said I worked too hard to go hungry. She'll tell you it wasn't only the hard work she liked. The kids groan whenever we tell it.",
               "disclosure": "guarded",
               "trust_required": 0.4
             }
@@ -203,6 +335,30 @@
             "daughter"
           ],
           "warmth": 0.95
+        },
+        {
+          "npc_id": "durnac_hevrath",
+          "trust": 0.9,
+          "types": [
+            "father"
+          ],
+          "warmth": 0.8
+        },
+        {
+          "npc_id": "sirra_hevrath",
+          "trust": 0.9,
+          "types": [
+            "mother"
+          ],
+          "warmth": 0.85
+        },
+        {
+          "npc_id": "dunmar_hevrath",
+          "trust": 0.85,
+          "types": [
+            "brother"
+          ],
+          "warmth": 0.75
         }
       ],
       "physical_description": "A tall man, lean in the way that comes from giving your food to others. His hands and forearms are worked rough, his face is weathered past his years, and he carries himself with the straight back of a man who will not let himself look beaten even when he is tired to his bones.",

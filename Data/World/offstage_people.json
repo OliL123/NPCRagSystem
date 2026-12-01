@@ -1,4 +1,29 @@
 {
   "_comment": "People who exist only in others' lives: a grandmother in Lathvel, a dead father, a brother at sea. Not NPCs: never placed in the world, so the player can't reach them, and they need only a few lines. Put them outside the capital (or dead) so nobody expects to meet them. An NPC links to one from their relationships by id, like any NPC ({\"npc_id\": \"keld_mother\", \"types\": [\"mother\"], \"warmth\": 0.6}); no link back is needed. Fields: id, name, pronouns (he/she/they), age, alive (false for the dead), lives (where, as a phrase starting with a preposition: \"on a farm near Lathvel, far from the city\"), about (who they are, as a noun phrase: \"a retired weaver\"). Example entry, not live: {\"id\": \"keld_mother\", \"name\": \"Orla\", \"pronouns\": \"she\", \"age\": 68, \"lives\": \"in a village south of Lathvel\", \"about\": \"a widow who still keeps goats\"}.",
-  "people": []
+  "people": [
+    {
+      "id": "durnac_hevrath",
+      "name": "Durnac",
+      "pronouns": "he",
+      "age": 71,
+      "lives": "in a village north-east of Antitheis",
+      "about": "a mason, retired to a small farm"
+    },
+    {
+      "id": "sirra_hevrath",
+      "name": "Sirra",
+      "pronouns": "she",
+      "age": 68,
+      "lives": "in a village north-east of Antitheis",
+      "about": "who keeps the farm with Durnac"
+    },
+    {
+      "id": "dunmar_hevrath",
+      "name": "Dunmar",
+      "pronouns": "he",
+      "age": 46,
+      "lives": "in the same village, north-east of Antitheis",
+      "about": "who runs a trading post there and looks after Durnac and Sirra, with grown-up children of his own"
+    }
+  ]
 }
