@@ -22,15 +22,24 @@ public static class ModelEndpoint
 		return fromFile != null ? Normalise(fromFile) : Default;
 	}
 
-	public static string? FromSettings(string path)
+	// Which chat model to use without asking: "--model <name>", else "model" in settings.json.
+	// Null = the picker decides (NPCRAG_MODEL, or it asks; console play only).
+	public static string? ForcedModel(string[] args, string settingsPath)
+	{
+		var i = Array.FindIndex(args, a => a.Equals("--model", StringComparison.OrdinalIgnoreCase));
+		if (i >= 0 && i + 1 < args.Length) return args[i + 1].Trim();
+		return FromSettings(settingsPath, "model");
+	}
+
+	public static string? FromSettings(string path, string key = "ollama_url")
 	{
 		if (!File.Exists(path)) return null;
 		try
 		{
 			using var doc = JsonDocument.Parse(File.ReadAllText(path));
-			return doc.RootElement.TryGetProperty("ollama_url", out var v) && v.ValueKind == JsonValueKind.String
+			return doc.RootElement.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String
 				&& !string.IsNullOrWhiteSpace(v.GetString())
-				? v.GetString()
+				? v.GetString()!.Trim()
 				: null;
 		}
 		catch (JsonException)

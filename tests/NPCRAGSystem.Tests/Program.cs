@@ -30,6 +30,9 @@ CalendarTests.All();
 Console.WriteLine("\nSettings");
 ConfigTests.All();
 
+Console.WriteLine("\nEngine protocol (local socket)");
+NetworkTests.All();
+
 Console.WriteLine("\nKnowledge validator");
 ValidatorTests.All();
 

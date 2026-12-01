@@ -10,6 +10,7 @@ public sealed class ConsoleGameView : IGameView
 	public static ConsoleColor? ColourOf(Style style) => style switch
 	{
 		Style.Dim => ConsoleColor.DarkGray,
+		Style.Dev => ConsoleColor.DarkGray,
 		Style.Note => ConsoleColor.Cyan,
 		Style.Warn => ConsoleColor.Yellow,
 		Style.Error => ConsoleColor.Red,

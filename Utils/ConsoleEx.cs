@@ -8,7 +8,7 @@ public static class ConsoleEx
 {
 	public static IGameView View { get; set; } = ConsoleGameView.Instance;
 
-	public static void Dim(string text)  => View.Line(Style.Dim, text);
+	public static void Dim(string text)  => View.Line(Style.Dev, text);
 	public static void Note(string text) => View.Line(Style.Note, text);
 	public static void Warn(string text) => View.Line(Style.Warn, text);
 }

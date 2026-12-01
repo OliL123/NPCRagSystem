@@ -6,7 +6,8 @@ namespace NPCRAGSystem.Game.IO;
 public enum Style
 {
 	Plain,
-	Dim,        // flavour text, narration asides, dev/debug lines
+	Dim,        // flavour text and narration asides
+	Dev,        // dev-mode logs ([people], [memory], [gossip]); a front end can hide them
 	Note,       // informational notices
 	Warn,       // something the player should notice went wrong
 	Error,      // an error the player sees

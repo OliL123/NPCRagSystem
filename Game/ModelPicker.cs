@@ -12,9 +12,18 @@ public static class ModelPicker
         HttpClient http,
         string ollamaUrl,
         string fallback,
-        SystemConfig config)
+        SystemConfig config,
+        string? forcedModel = null)
     {
         if (!config.EnableModelPicker) return (fallback, null, new List<string>());
+
+        // Set by the launcher (--model, or settings.json): no interactive picker. Needed when the
+        // engine runs headless behind a front end, where nobody can answer a console prompt.
+        if (!string.IsNullOrWhiteSpace(forcedModel))
+        {
+            AnsiConsole.MarkupLine($"[dim]Model: {Markup.Escape(forcedModel)}[/]");
+            return (forcedModel, null, new List<string>());
+        }
 
         List<OllamaModel> models;
         try

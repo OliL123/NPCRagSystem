@@ -189,7 +189,7 @@ public class RagPipeline
 		var contextBlock = BuildContextBlock(retrievedChunks);
 		var memoryEmbeddings = await EnsureMemoryEmbeddingsAsync(npc);
 		var memLog = _systemConfig.LogMemory
-			? (Action<string>)(s => _view.Line(Style.Dim, s))
+			? (Action<string>)(s => _view.Line(Style.Dev, s))
 			: null;
 		// Knowledge gate: what this NPC may know and say this turn, decided in code.
 		var gate = await RunGateAsync(npc, plainEmbedding, memLog, RecentText(npc.Id, userQuery), userQuery, mainTurn: true);
@@ -789,7 +789,7 @@ public class RagPipeline
 	private readonly Dictionary<string, HashSet<string>> _kindsShownLastTurn = new(StringComparer.OrdinalIgnoreCase);
 	// Dev builds show who came into the prompt and why, and any relation the reply invented.
 	private Action<string>? DevLog => _systemConfig.DevMode
-		? s => _view.Line(Style.Dim, s)
+		? s => _view.Line(Style.Dev, s)
 		: null;
 	private List<float[]>? _familyExampleEmbeddings;
 	private List<float[]>? _otherExampleEmbeddings;

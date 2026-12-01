@@ -15,8 +15,8 @@ using NPCRAGSystem.Interfaces.Core;
 // Where Ollama runs. Default: this machine. A tester can point the game at a host PC instead
 // (e.g. over Tailscale): the "--ollama <url>" launch arg, else NPCRAG_OLLAMA_URL, else
 // "ollama_url" in Data/settings.json.
-var OLLAMA_URL = NPCRAGSystem.Configuration.ModelEndpoint.Resolve(args,
-    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "settings.json"));
+var settingsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "settings.json");
+var OLLAMA_URL = NPCRAGSystem.Configuration.ModelEndpoint.Resolve(args, settingsPath);
 if (OLLAMA_URL != NPCRAGSystem.Configuration.ModelEndpoint.Default)
     Console.WriteLine($"Model server: {OLLAMA_URL}");
 const string EMBEDDING_MODEL = "nomic-embed-text";
@@ -33,9 +33,20 @@ var saveTemplatePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data
 // Regional speech registers — referenced by NpcState.Accent, injected by PersonaBuilder.
 NPCRAGSystem.Utils.AccentRegistry.Load(Path.Combine(worldPath, "accents.json"));
 
-// The front end. Everything the player sees or types goes through this; swap it for a Unity
-// bridge and the engine runs unchanged.
+// The front end. Everything the player sees or types goes through this: the console, or with
+// "--serve [port]" a front end in another process (Unity) connected over a local socket
+// (docs/design/engine_protocol.md). Port 0 or none picks a free port; it's printed on stdout.
 NPCRAGSystem.Game.IO.IGameView view = NPCRAGSystem.Game.IO.ConsoleGameView.Instance;
+NPCRAGSystem.Game.IO.NetworkGameView? netView = null;
+var serveAt = Array.FindIndex(args, a => a.Equals("--serve", StringComparison.OrdinalIgnoreCase));
+if (serveAt >= 0)
+{
+    var port = serveAt + 1 < args.Length && int.TryParse(args[serveAt + 1], out var p) ? p : 0;
+    netView = await NPCRAGSystem.Game.IO.NetworkGameView.ListenAsync(port,
+        actual => Console.WriteLine($"[serve] listening on 127.0.0.1:{actual}"));
+    Console.WriteLine("[serve] front end connected.");
+    view = netView;
+}
 NPCRAGSystem.Utils.ConsoleEx.View = view;
 
 var systemConfig = new SystemConfig();
@@ -58,7 +69,10 @@ Console.OutputEncoding = System.Text.Encoding.UTF8;
 Console.WriteLine("=== NPC RAG System ===\n");
 
 var http = new HttpClient { Timeout = TimeSpan.FromSeconds(600) };
-var (selectedModel, critiqueModel, compareModels) = await ModelPicker.PickAsync(http, OLLAMA_URL, CHAT_MODEL, systemConfig);
+// Headless (serving), nobody can answer the picker, so the model must be known up front.
+var forcedModel = NPCRAGSystem.Configuration.ModelEndpoint.ForcedModel(args, settingsPath)
+    ?? (netView != null && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("NPCRAG_MODEL")) ? "hermes-npc:latest" : null);
+var (selectedModel, critiqueModel, compareModels) = await ModelPicker.PickAsync(http, OLLAMA_URL, CHAT_MODEL, systemConfig, forcedModel);
 
 // ── Save slot ───────────────────────────────────────────────────────────────────
 // Data/SaveTemplate + Data/World hold the pristine authored starting state; the live game
@@ -67,18 +81,18 @@ var saveDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "Saves
 var continueGame = false;
 if (SaveSlot.Exists(saveDir))
 {
-    Console.Write("Continue saved game? [Y/n] ");
-    var answer = Console.ReadLine()?.Trim().ToLowerInvariant();
+    view.Write("Continue saved game? [Y/n] ");
+    var answer = view.ReadLine()?.Trim().ToLowerInvariant();
     continueGame = string.IsNullOrEmpty(answer) || answer is "y" or "yes";
 }
 if (!continueGame)
 {
     SaveSlot.Reset(worldPath, saveTemplatePath, saveDir);
-    Console.WriteLine("New game started.\n");
+    view.Line("New game started.\n");
 }
 else
 {
-    Console.WriteLine("Continuing saved game.\n");
+    view.Line("Continuing saved game.\n");
 }
 
 var npcsDir = Path.Combine(saveDir, "npcs");
@@ -316,6 +330,14 @@ catch (Exception ex)
     Console.ForegroundColor = ConsoleColor.Red;
     Console.WriteLine($"\nStartup failed: {ex.Message}");
     Console.ResetColor();
+    if (netView != null)
+    {
+        // Headless: tell the front end and exit; nobody can press a key here.
+        netView.Line(NPCRAGSystem.Game.IO.Style.Error, $"Startup failed: {ex.Message}");
+        netView.Bye();
+        netView.Dispose();
+        return;
+    }
     Console.WriteLine("\nPress any key to exit.");
     Console.ReadKey();
     return;
@@ -339,3 +361,10 @@ await new GameLoop(
     compareLlms: compareLlms,
     view: view
 ).RunAsync();
+
+// Tell a connected front end the game is over, then hang up.
+if (netView != null)
+{
+    netView.Bye();
+    netView.Dispose();
+}
