@@ -113,10 +113,12 @@ public class RagPipeline
 		_loreManifest = config.LoreManifest;
 		_loreFiles = config.LoreFiles;
 		_peopleTopics = config.PeopleTopics;
+		_trustRules = config.TrustRules;
 		_view = config.View;
 	}
 
 	private readonly NPCRAGSystem.Knowledge.PeopleTopics _peopleTopics;
+	private readonly TrustRules _trustRules;
 
 	// Everything the player sees goes through here (the console, or a Unity front end).
 	private readonly IGameView _view;
@@ -182,7 +184,7 @@ public class RagPipeline
 			var history = _conversationTracker.GetConversationHistory(npcId);
 			var claimResult = await _claimDetector.DetectAsync(userQuery, npc, history);
 			if (claimResult.Type != "none")
-				await HandleClaimDetectionAsync(npc, npcId, claimResult);
+				await HandleClaimDetectionAsync(npc, npcId, claimResult, userQuery);
 		}
 
 		// ── Prompt construction ───────────────────────────────────────────────
@@ -246,6 +248,9 @@ public class RagPipeline
 		DetectAndInjectOrder(npcId, userQuery, _gameState.CurrentLocation);
 		_conversationTracker.AddConversationTurn(npcId, userQuery, response);
 		CheckReplyForMissingPeople(npc, response, DevLog);
+		// Talking earns a little trust (familiarity), up to the ceiling in Data/World/trust.json.
+		var familiarity = PlayerTrust.AddFamiliarity(npc, _gameState.CurrentDay, _trustRules);
+		if (familiarity > 0f) DevLog?.Invoke($"[trust] +{familiarity:F2} from talking -> {npc.PlayerRelationship.TrustPlayer:F2}");
 
 		// Capture the turn for fine-tuning. systemPrompt + userQuery → response is exactly
 		// the SFT pair; the state snapshot lets the set be filtered/balanced later. `turnIndex`
@@ -841,6 +846,9 @@ public class RagPipeline
 		string recentText = "", string playerLine = "", bool mainTurn = false)
 	{
 		var flags = new HashSet<string>(_playerState?.Flags ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+		// Story beats the player has reached change trust before anything is decided this turn.
+		foreach (var ev in PlayerTrust.ApplyEvents(npc, flags))
+			DevLog?.Invoke($"[trust] {ev.Change:+0.00;-0.00} ({ev.Note ?? ev.Flag}) -> {npc.PlayerRelationship.TrustPlayer:F2}");
 		var t = _systemConfig.Tuning;
 		var ctx = new GateContext(npc, flags, npc.PlayerRelationship.TrustPlayer, PersonaBuilder.LooseLips(npc, t),
 			t.GuardedNearMargin, t.DoubtThreshold);
@@ -1418,7 +1426,8 @@ public class RagPipeline
 	private async Task HandleClaimDetectionAsync(
 		NpcState npc,
 		string npcId,
-		ClaimDetectionResult result)
+		ClaimDetectionResult result,
+		string playerMessage)
 	{
 		var r = npc.PlayerRelationship;
 		var e = npc.EmotionalState;
@@ -1439,16 +1448,30 @@ public class RagPipeline
 				// Raise suspicion; severity scaled by inverse gullibility
 				e.Suspicion = Math.Clamp(e.Suspicion + result.Severity * (1f - r.Gullibility) * 0.15f, 0f, 1f);
 
-				// Reclassify the conflicting memory → move to SuspectMemories
+				// Saying something the NPC knows is false costs a little trust.
+				PlayerTrust.Lied(npc, result.Severity, _trustRules);
+
 				if (result.ConflictingMemoryId != null)
 				{
-					var allMemories = npc.OrphanMemories.Concat(npc.WorldMemories).ToList();
-					var conflicting = allMemories.FirstOrDefault(m => m.Id == result.ConflictingMemoryId);
-					if (conflicting != null)
+					var authored = npc.WorldMemories.FirstOrDefault(m => m.Id == result.ConflictingMemoryId);
+					if (authored != null)
 					{
-						conflicting.Nature = Domain.Npc.MemoryNature.Claim;
-						_npcMemoryManager.MoveToSuspect(npcId, conflicting);
-						LogClaim($"[claim] memory '{conflicting.Content}' moved to SuspectMemories");
+						// The NPC's own knowledge: never erased. The lie adds doubt (gaslighting), which
+						// fades over days; core memories are immune. Every attempt is logged.
+						var attempt = PlayerTrust.RaiseDoubt(npc, authored, result.Severity, playerMessage,
+							_gameState.CurrentDay, _trustRules, _systemConfig.Tuning.DoubtThreshold);
+						LogClaim($"[claim] doubt on '{authored.Content}': {attempt.Outcome} (doubt {attempt.DoubtAfter:F2})");
+					}
+					else
+					{
+						// Something the player told them before: the player contradicting themselves.
+						var conflicting = npc.OrphanMemories.FirstOrDefault(m => m.Id == result.ConflictingMemoryId);
+						if (conflicting != null)
+						{
+							conflicting.Nature = Domain.Npc.MemoryNature.Claim;
+							_npcMemoryManager.MoveToSuspect(npcId, conflicting);
+							LogClaim($"[claim] memory '{conflicting.Content}' moved to SuspectMemories");
+						}
 					}
 				}
 
@@ -1461,7 +1484,7 @@ public class RagPipeline
 				// Anger and trust drift based on guilt — a guilty NPC gets rattled, not angry
 				var guiltFactor = e.Guilt;
 				e.Anger   = Math.Clamp(e.Anger   + result.Severity * (1f - guiltFactor) * 0.2f, 0f, 1f);
-				r.TrustPlayer = Math.Clamp(r.TrustPlayer - result.Severity * 0.15f, 0f, 1f);
+				PlayerTrust.Accused(npc, result.Severity, _trustRules);
 
 				var shouldConfront = e.Anger > 0.45f || r.TrustPlayer < 0.25f || result.Severity > 0.7f;
 				_pendingConstraint = shouldConfront

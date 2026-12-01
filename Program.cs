@@ -123,7 +123,8 @@ try
     // classifier example set in Data/Classifier.
     npcRegistry = await NpcRegistry.LoadAsync(npcsDir);
 
-    npcMemoryManager = new NpcMemoryManager(npcRegistry);
+    var trustRules = await NPCRAGSystem.Configuration.TrustRules.LoadAsync(Path.Combine(worldPath, "trust.json"));
+    npcMemoryManager = new NpcMemoryManager(npcRegistry) { DoubtFadePerDay = trustRules.Gaslighting.FadePerDay };
     conversationTracker = new ConversationTracker(npcRegistry, systemConfig.ConversationHistoryWindow);
     workingMemoryManager = new WorkingMemoryManager(npcRegistry, systemConfig.LogMemory);
 
@@ -307,6 +308,7 @@ try
         LoreManifest = loreManifest,
         PeopleTopics = await NPCRAGSystem.Knowledge.PeopleTopics.LoadAsync(Path.Combine(classifierPath, "people_topics.json")),
         View = view,
+        TrustRules = trustRules,
         LoreFiles = Directory.GetFiles(lorePath, "*.txt", SearchOption.AllDirectories).Select(Path.GetFileName).ToList()!
     });
 

@@ -27,6 +27,9 @@ LoreScopeTests.All();
 Console.WriteLine("\nCalendar");
 CalendarTests.All();
 
+Console.WriteLine("\nTrust and gaslighting");
+TrustTests.All();
+
 Console.WriteLine("\nSettings");
 ConfigTests.All();
 

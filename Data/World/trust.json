@@ -1,0 +1,17 @@
+{
+  "_comment": "How the player earns and loses an NPC's trust, and how far a lie can shake what an NPC knows. Trust is 0-1; knowledge items open at their trust_required (guarded secrets usually 0.4 or 0.7, secrets 0.85). Talking (familiarity) only ever takes trust up to 'ceiling', so the deep secrets need story events: an NPC's own trust_events, e.g. {\"flag\": \"found_leni\", \"change\": 0.3, \"note\": \"you brought his daughter home\"}. Gaslighting: contradicting an NPC's authored memory adds doubt (scaled up by their gullibility and their trust in you, down by the memory's certainty); once certainty minus doubt drops below 0.5 they're 'no longer sure'. Memories marked \"core\": true can't be doubted. Doubt fades each day.",
+  "familiarity": {
+    "per_exchange": 0.01,
+    "per_day_max": 0.05,
+    "new_day_bonus": 0.03,
+    "ceiling": 0.45
+  },
+  "penalties": {
+    "accusation": 0.15,
+    "contradiction": 0.05
+  },
+  "gaslighting": {
+    "doubt_per_contradiction": 0.35,
+    "fade_per_day": 0.1
+  }
+}

@@ -111,6 +111,13 @@ public static class KnowledgeValidator
 					errors.Add($"{who}: works_at '{place}' isn't in locations.json.");
 			if (!npc.Alive && (npc.Schedule.Count > 0 || !string.IsNullOrEmpty(npc.HomeDoor)))
 				warnings.Add($"{who} is dead but still has a schedule or a home_door.");
+			foreach (var ev in npc.TrustEvents ?? new())
+			{
+				if (!settable.Contains(ev.Flag))
+					errors.Add($"{who}: trust event on flag '{ev.Flag}', but nothing sets that flag, so it never happens.");
+				if (ev.Change is < -1f or > 1f || ev.Change == 0f)
+					errors.Add($"{who}: trust event '{ev.Flag}' changes trust by {ev.Change}; use a non-zero value from -1 to 1.");
+			}
 		}
 		// Public faces
 		foreach (var face in npcs.Where(n => n.PublicFace == true))

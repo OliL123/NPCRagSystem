@@ -9,6 +9,9 @@ public class NpcMemoryManager : INpcMemoryManager
 {
 	private readonly INpcRegistry _registry;
 
+	// How fast doubt from the player's lies fades (TrustRules.Gaslighting.FadePerDay; set at startup).
+	public float DoubtFadePerDay { get; set; } = 0.1f;
+
 	// Tracks which orphan memories were created this session per NPC
 	private readonly Dictionary<string, List<string>> _sessionOrphanIds = new();
 
@@ -124,6 +127,8 @@ public class NpcMemoryManager : INpcMemoryManager
 			DecayMemoryList(npc.OrphanMemories, currentDay, episodeAnchorFidelities);
 			DecayMemoryList(npc.SuspectMemories, currentDay, episodeAnchorFidelities);
 			DecayEpisodicList(npc.EpisodicMemories, currentDay);
+			// Doubt from the player's lies fades a little each day (Data/World/trust.json).
+			PlayerTrust.FadeDoubts(npc, currentDay, DoubtFadePerDay);
 		}
 	}
 

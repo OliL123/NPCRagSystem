@@ -82,7 +82,8 @@ public class NpcMemory
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public List<string>? RequiresFlags { get; set; }
 
-	// How firmly the NPC holds this, 0–1. 1 = can't be talked out of it. Null = 1.
+	// How firmly the NPC holds this, 0–1 (null = 1). Firmer memories take less doubt from a lie;
+	// once Certainty − Doubt falls below DoubtThreshold the NPC is "no longer sure" of it.
 	[JsonPropertyName("certainty")]
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public float? CertaintyValue { get; set; }
@@ -90,10 +91,25 @@ public class NpcMemory
 	[JsonIgnore]
 	public float Certainty => CertaintyValue ?? 1f;
 
-	// Runtime doubt from gaslighting (not yet built), subtracted from Certainty.
+	// Something nobody could talk them out of (they have children; their husband is alive).
+	// A contradiction makes them suspicious of the player but never doubtful of this.
+	[JsonPropertyName("core")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public bool? Core { get; set; }
+
+	// Doubt from the player's lies (gaslighting), subtracted from Certainty. Fades over days:
+	// DoubtSet was its value on DoubtDay, and the current Doubt is worked out from them.
 	[JsonPropertyName("doubt")]
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
 	public float Doubt { get; set; }
+
+	[JsonPropertyName("doubt_set")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+	public float DoubtSet { get; set; }
+
+	[JsonPropertyName("doubt_day")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public int? DoubtDay { get; set; }
 
 	// For rumours: is it actually true? "true", "false" or "partial". Never shown to the model;
 	// it lets the world stay consistent about its own lies.

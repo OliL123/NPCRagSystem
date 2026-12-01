@@ -58,6 +58,9 @@ public class RagPipelineConfig
 
 	// Where the player sees the game: the console by default.
 	public NPCRAGSystem.Game.IO.IGameView View { get; init; } = NPCRAGSystem.Game.IO.ConsoleGameView.Instance;
+
+	// How trust is earned and lost, and how far lies shake what NPCs know (Data/World/trust.json).
+	public TrustRules TrustRules { get; init; } = TrustRules.Default;
 	// Lore file names on disk, so the validator can flag manifest entries for missing files.
 	public IReadOnlyCollection<string> LoreFiles { get; init; } = Array.Empty<string>();
 }

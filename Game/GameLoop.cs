@@ -1514,6 +1514,13 @@ public class GameLoop
                            $"erratic:{r.PlayerErraticBehaviour:F2}");
         _view.Line(Style.Dim, $"  Memories  — world:{npc.WorldMemories.Count} orphan:{npc.OrphanMemories.Count} " +
                            $"suspect:{npc.SuspectMemories.Count} episodic:{npc.EpisodicMemories.Count}");
+        _view.Line(Style.Dim, $"  Trust     — last met day {r.LastMetDay?.ToString() ?? "never"}, " +
+                           $"familiarity today +{r.FamiliarityToday:F2}" +
+                           (r.TrustEventsApplied is { Count: > 0 } ? $", events: {string.Join(", ", r.TrustEventsApplied)}" : ""));
+        foreach (var m in npc.WorldMemories.Where(m => m.Doubt > 0f))
+            _view.Line(Style.Dim, $"  Doubted   — {m.Doubt:F2} of {m.Certainty:F2}: {m.Content[..Math.Min(70, m.Content.Length)]}");
+        foreach (var a in (r.GaslightingLog ?? new()).TakeLast(5))
+            _view.Line(Style.Dim, $"  Lie log   — day {a.Day}: \"{a.Said}\" → {a.Outcome} ({a.DoubtAfter:F2})");
 
         var workingMems = _workingMemoryManager.GetWorkingMemory(npc.Id);
         if (workingMems.Count > 0)

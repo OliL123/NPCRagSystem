@@ -65,6 +65,11 @@ public class NpcState
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public List<string>? PublicFaceKnownBy { get; set; }
 
+	// Story beats that change this NPC's trust in the player (Data/World/trust.json explains).
+	[JsonPropertyName("trust_events")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public List<TrustEvent>? TrustEvents { get; set; }
+
 	// Someone who exists only in others' lives (offstage_people.json): never placed in the world.
 	[JsonIgnore]
 	public bool Offstage { get; set; }
