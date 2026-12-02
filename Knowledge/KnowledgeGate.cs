@@ -96,14 +96,22 @@ public static class KnowledgeGate
 				break;
 
 			case Disclosure.Guarded:
+				// Not trusted enough: held back, never hidden. A real person who won't go into
+				// something still doesn't deny it; with nothing in the prompt the model filled the gap
+				// with the opposite of the truth (user, 2026-12-02). An authored cover line replaces
+				// the content instead, unless their guard is slipping.
 				if (ctx.Trust >= item.TrustRequired) { outcome = GateOutcome.Known; reason = "guarded, trusted"; }
-				else if (ctx.Trust >= item.TrustRequired - ctx.NearMargin) { outcome = GateOutcome.Guarded; reason = "guarded, trust just short"; }
 				else if (ctx.LooseLips) { outcome = GateOutcome.Guarded; reason = "guarded, loose lips"; }
-				else
+				else if (!string.IsNullOrWhiteSpace(item.Cover))
 				{
-					reason = $"guarded, trust {ctx.Trust:F2} < {item.TrustRequired:F2}";
+					reason = $"guarded, trust {ctx.Trust:F2} < {item.TrustRequired:F2}, cover given";
 					hiddenByTrust = true;
 					return GateOutcome.Hidden;
+				}
+				else
+				{
+					outcome = GateOutcome.Guarded;
+					reason = ctx.Trust >= item.TrustRequired - ctx.NearMargin ? "guarded, trust just short" : "guarded, held back";
 				}
 				break;
 

@@ -199,6 +199,7 @@ public class RagPipeline
 		// Decided by code from the NPC's state and what was asked; stated in the prompt and
 		// enforced as a hard cut while streaming.
 		var maxSentences = PersonaBuilder.MaxSentences(npc, BuildWorld(), userQuery, _systemConfig.Tuning);
+		_lengthAim = PickAim(maxSentences);
 
 		var dynamicPersona = PersonaBuilder.Build(
 			npc, _playerState?.Name, BuildWorld(), plainEmbedding, memoryEmbeddings, memLog, _playerState?.Appearance,
@@ -308,6 +309,7 @@ public class RagPipeline
 			_systemConfig.PersistsGameState);
 
 		MaybeShowTimestamp();
+		_lengthAim = null;   // openers and silences that follow use the plain cap
 
 		return response;
 	}
@@ -679,7 +681,7 @@ public class RagPipeline
 			"- Answer what they actually said, and carry on from the last few lines.",
 			"- Talk the way you would to this person, here and now. If they've come about your work, do your work: a trader names a price and haggles, a guard asks their business.",
 			"- You're a person, not an assistant: you have your own moods and opinions, and you don't fawn, flatter or offer help nobody asked for.",
-			$"- {SentenceRule(maxSentences)} Most replies are short; go longer only when you're telling something that needs it.",
+			$"- {SentenceRule(maxSentences)} Vary your length from reply to reply, and go longer when you're telling something that needs it.",
 			"- Vary how you start your replies. Use dialect sparingly.",
 			$"- {StageRule}",
 			"- To end the conversation, finish your line and put <END> on its own line. Not straight after asking them something.",
@@ -688,7 +690,7 @@ public class RagPipeline
 
 		// Modules.
 		if (r.TrustPlayer < tune.PrivacyRuleBelowTrust)
-			lines.Add("- With someone you don't know well, your private life (family troubles, money, fears, your past) stays your own. Your work and your day you talk about freely.");
+			lines.Add("- With someone you don't know well, you keep the details of your private life (family troubles, money, fears, your past) to yourself, though you won't pretend things are other than they are. Your work and your day you talk about freely.");
 		if (PersonaBuilder.HasNeverMetPlayer(npc))
 			lines.Add("- You've never met this traveller. Don't act as if you know them.");
 		if (maxSentences <= tune.QuietPermissionAtOrBelowSentences)
@@ -901,11 +903,27 @@ public class RagPipeline
 
 	// The reply-length instruction for a given cap. The cap itself is enforced in code; this is so
 	// the model plans a reply that fits instead of getting cut off mid-thought.
-	private static string SentenceRule(int maxSentences) => maxSentences switch
+	// On a main turn, a target length is picked within the cap so replies vary: "at most N, fewer
+	// is fine" collapsed nearly every reply to one or two sentences (user, 2026-12-02).
+	private string SentenceRule(int maxSentences)
 	{
-		<= 1 => "Say ONE sentence at most — a few words is fine.",
-		_    => $"Say at most {maxSentences} sentences. Fewer is fine.",
-	};
+		if (maxSentences <= 1) return "Say ONE sentence at most — a few words is fine.";
+		if (_lengthAim is int aim && aim <= maxSentences)
+			return aim == maxSentences
+				? $"This time, say about {aim} sentences, no more."
+				: $"This time, say about {aim} sentence{(aim == 1 ? "" : "s")} (never more than {maxSentences}).";
+		return $"Say at most {maxSentences} sentences.";
+	}
+
+	// This main turn's target length: somewhere between half the cap and the cap.
+	private int? _lengthAim;
+
+	public static int PickAim(int maxSentences, Random? rng = null)
+	{
+		if (maxSentences <= 2) return maxSentences;
+		var low = (maxSentences + 1) / 2;
+		return (rng ?? Random.Shared).Next(low, maxSentences + 1);
+	}
 
 	// ── Response generation ───────────────────────────────────────────────────
 

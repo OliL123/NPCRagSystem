@@ -29,11 +29,12 @@ public static class PromptTests
 
 	public static void All()
 	{
-		T.Run("stranger: public known, guarded hidden, secret hidden", () =>
+		T.Run("stranger: public known, guarded held back (not denied), secret hidden", () =>
 		{
 			var p = PersonaBuilder.Build(Keld(0.1f));
 			T.True(p.Contains("I get hired most mornings."), "public item missing");
-			T.True(!p.Contains("Three weeks"), "guarded item leaked to a stranger");
+			var held = p.IndexOf("[WHAT YOU'RE HOLDING BACK", StringComparison.Ordinal);
+			T.True(held >= 0 && p.IndexOf("Three weeks", StringComparison.Ordinal) > held, "guarded item should be held back, not hidden or known");
 			T.True(!p.Contains("bridge"), "secret leaked");
 		});
 
@@ -114,8 +115,11 @@ public static class PromptTests
 			T.True(p.Contains("your guard is slipping"), "slipping header missing");
 			T.True(!p.Contains("don't hint at the details"), "contradicting header still present");
 		});
-		T.Run("sober: holding-back header still says keep it in", () =>
-			T.True(PersonaBuilder.Build(Keld(0.3f)).Contains("don't hint at the details"), "normal header missing"));
+		T.Run("sober: holding back means admitting it plainly, never denying", () =>
+		{
+			var p = PersonaBuilder.Build(Keld(0.3f));
+			T.True(p.Contains("don't deny it") && p.Contains("leave the details out"), "normal header missing");
+		});
 		T.Run("one out-of-world line covers AIs and nonsense", () =>
 			T.True(PersonaBuilder.CoreVoice.Contains("AIs") && PersonaBuilder.CoreVoice.Contains("nonsense"), "merged line missing"));
 

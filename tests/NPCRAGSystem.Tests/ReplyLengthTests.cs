@@ -97,5 +97,23 @@ public static class ReplyLengthTests
 			T.True(!PersonaBuilder.LooseLips(npc), "default 0.6 shouldn't fire at 0.5");
 			T.True(PersonaBuilder.LooseLips(npc, new NPCRAGSystem.Configuration.DialogueTuning { LooseLipsAt = 0.4f }), "0.4 should fire");
 		});
+
+		// ── Talkativeness and varied length (user, 2026-12-02) ──
+		T.Run("talkativeness shifts a character's normal length", () =>
+		{
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.Talkativeness = 2)), 3, "terse");
+			T.Eq(PersonaBuilder.MaxSentences(Npc()), 4, "default");
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.Talkativeness = 5)), 6, "talker");
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => n.Talkativeness = 5), playerLine: "Tell me about your work."), 10, "talker, invited");
+		});
+		T.Run("states still cut everyone short, whatever their nature", () =>
+			T.Eq(PersonaBuilder.MaxSentences(Npc(n => { n.Talkativeness = 5; n.EmotionalState.Anger = 0.9f; })), 1));
+		T.Run("each turn's target sits between half the cap and the cap", () =>
+		{
+			var rng = new Random(7);
+			var aims = Enumerable.Range(0, 200).Select(_ => RagPipeline.PickAim(6, rng)).ToHashSet();
+			T.True(aims.Min() == 3 && aims.Max() == 6 && aims.Count == 4, string.Join(",", aims.OrderBy(a => a)));
+			T.Eq(RagPipeline.PickAim(2), 2, "a cap of 2 stays 2");
+		});
 	}
 }

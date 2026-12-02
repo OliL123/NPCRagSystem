@@ -111,6 +111,8 @@ public static class KnowledgeValidator
 					errors.Add($"{who}: works_at '{place}' isn't in locations.json.");
 			if (!npc.Alive && (npc.Schedule.Count > 0 || !string.IsNullOrEmpty(npc.HomeDoor)))
 				warnings.Add($"{who} is dead but still has a schedule or a home_door.");
+			if (npc.Talkativeness is < 1 or > 5)
+				errors.Add($"{who}: talkativeness {npc.Talkativeness} isn't 1 to 5.");
 			foreach (var ev in npc.TrustEvents ?? new())
 			{
 				if (!settable.Contains(ev.Flag))

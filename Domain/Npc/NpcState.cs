@@ -65,6 +65,12 @@ public class NpcState
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
 	public List<string>? PublicFaceKnownBy { get; set; }
 
+	// How much they say, 1 (a few words) to 5 (talks your ear off); null = 3. Shifts their normal
+	// reply length (PersonaBuilder.MaxSentences); states like exhaustion or fury still cut it short.
+	[JsonPropertyName("talkativeness")]
+	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+	public int? Talkativeness { get; set; }
+
 	// Story beats that change this NPC's trust in the player (Data/World/trust.json explains).
 	[JsonPropertyName("trust_events")]
 	[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

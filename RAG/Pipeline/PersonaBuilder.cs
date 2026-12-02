@@ -138,7 +138,9 @@ public static class PersonaBuilder
 		// known, held back, or doubted. Anything the gate hid isn't here, so the model can't leak it.
 		var gate = knowledge ?? DefaultGate(npc);
 		if (!string.IsNullOrWhiteSpace(gate.People))
-			persona.Append("\n\n[PEOPLE IN YOUR LIFE]\n").Append(gate.People.TrimEnd());
+			// The header asks for context with names: "Dunmar's there too" means nothing to a stranger.
+			persona.Append("\n\n[PEOPLE IN YOUR LIFE. When you mention one of them to someone who doesn't know them, " +
+				"say who they are to you (\"my brother Dunmar\", not just \"Dunmar\").]\n").Append(gate.People.TrimEnd());
 		AppendKnowledge(persona, gate, world, standing);
 
 		// Mid-fidelity memories (0.3–0.5) used to be included by a random roll each turn, so a fact
@@ -298,8 +300,9 @@ public static class PersonaBuilder
 			persona.Append(gate.LooseLips
 				? "\n\n[WHAT YOU'RE HOLDING BACK. You'd rather not say these, but your guard is slipping and " +
 				  "part of one might come out before you can stop it.]\n"
-				: "\n\n[WHAT YOU'RE HOLDING BACK. You know these, but you don't want to say them to this " +
-				  "person yet. Deflect, change the subject, or give a half-answer, and don't hint at the details.]\n");
+				: "\n\n[WHAT YOU'RE HOLDING BACK. You won't go into these with this person yet. If one comes " +
+				  "up, don't deny it or say anything that isn't true: admit how things are in a few plain " +
+				  "words and leave the details out.]\n");
 			foreach (var m in gate.Guarded) persona.Append(Line(m)).Append('\n');
 		}
 
@@ -463,6 +466,11 @@ public static class PersonaBuilder
 		var p = npc.PhysicalState;
 		var r = npc.PlayerRelationship;
 
+		// Their nature shifts their normal lengths: a terse man's ordinary is 2, a talker's 6.
+		// The state-driven limits below (overwhelmed, mid-task, on edge) apply to everyone alike.
+		var talk = Math.Clamp(npc.Talkativeness ?? 3, 1, 5) - 3;
+		int Own(int cap) => Math.Max(1, cap + talk);
+
 		// Strongest state that makes someone say as little as possible.
 		var overwhelm = new[] { p.Exhaustion, e.Anger, e.Grief, e.Fear, p.Pain, p.Illness, e.Disgust }.Max();
 
@@ -476,17 +484,17 @@ public static class PersonaBuilder
 		// something, or one of their passions coming up, earns room for one. (The history trim keeps
 		// this from snowballing: a long reply in history is what made every reply grow before.)
 		if (playerLine != null && (InvitesTelling(playerLine) || MentionsPassion(npc, playerLine)))
-			return t.InvitedMaxSentences;
+			return Own(t.InvitedMaxSentences);
 
 		// Drink loosens the tongue: a drunk rambles past what they'd normally say.
-		if (p.Intoxication >= t.VeryDrunkAt) return t.VeryDrunkMaxSentences;
-		if (p.Intoxication >= t.DrunkAt) return t.DrunkMaxSentences;
+		if (p.Intoxication >= t.VeryDrunkAt) return Own(t.VeryDrunkMaxSentences);
+		if (p.Intoxication >= t.DrunkAt) return Own(t.DrunkMaxSentences);
 
 		// Tired, sore, unwell or peckish at a low level: a little shorter than usual.
 		if (new[] { p.Exhaustion, p.Pain, p.Illness, p.Hunger }.Max() >= t.MildlyWornAt)
-			return t.MildlyWornMaxSentences;
+			return Own(t.MildlyWornMaxSentences);
 
-		return t.OrdinaryMaxSentences;
+		return Own(t.OrdinaryMaxSentences);
 	}
 
 	// "Tell me about…", "what happened…", "why…": the player is asking to be told something.

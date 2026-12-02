@@ -23,7 +23,7 @@ Ashwick · Cattoc · Crell · Dallec · Drevan† · Hevrath · Maret · Orvun �
 **Houses:** Bituris · Corruthis · Catubrix · Carantis · Ambarris · Briganar
 
 ## Mentioned personal names (family / pets / offscreen)
-Alis (Bren's late partner) · Dav (Bren's son) · Estoban (Esunoval's cat) · Fen (Sael's brother) · Motte (Corin's dog) · Ivet (Tanguy's wife) · Rozenn (Coll's sister) · Hemming (Coll's coworker) · Brissalby's (the auction house) · Carys (Cadwal's daughter, dead) · Isen + Lenne (Varenne children) · Dena + Petra (Mira's friends) · Velna (Telvric's late wife) · Barn the Third (Wynn's field mouse) · Kraps (Krad's pen name)
+Alis (Bren's late partner) · Dav (Bren's son) · Estoban (Esunoval's cat) · Fen (Sael's brother) · Motte (Corin's dog) · Ivet (Tanguy's wife) · Rozenn (Coll's sister) · Hemming (Coll's coworker) · Brissalby's (the auction house) · Carys (Cadwal's daughter, dead) · Isen + Lenne (Varenne children) · Dena + Petra (Mira's friends) · Velna (Telvric's late wife) · Barn the Third (Wynn's field mouse) · Kraps (Krad's pen name) · Durnac (Keld's father, offstage) · Sirra (Keld's mother, offstage; ⚠ rhymes with Kira, user to confirm) · Dunmar (Keld's older brother, offstage)
 *(note: "Ren" in Brek's persona was a stray — set to Emrek in the cleanup, not a real person)*
 **To be named when built:** Gethin's master (small, unambitious tailor) · Raimon's back-injured childhood friend · the bent guard of Loba's pact (the "Denoal" slot, not yet built) · Maodez (deep-delver, pending/optional)
 

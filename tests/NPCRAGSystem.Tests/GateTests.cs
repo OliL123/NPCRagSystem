@@ -52,8 +52,11 @@ public static class GateTests
 			T.Eq(One(Item("a", m => { m.DisclosureValue = Disclosure.Guarded; m.TrustRequired = 0.4f; }), Ctx(Npc(), trust: 0.5f)), GateOutcome.Known));
 		T.Run("guarded, trust just short: held back", () =>
 			T.Eq(One(Item("a", m => { m.DisclosureValue = Disclosure.Guarded; m.TrustRequired = 0.4f; }), Ctx(Npc(), trust: 0.3f)), GateOutcome.Guarded));
-		T.Run("guarded, trust far short: hidden", () =>
-			T.Eq(One(Item("a", m => { m.DisclosureValue = Disclosure.Guarded; m.TrustRequired = 0.4f; }), Ctx(Npc(), trust: 0.1f)), GateOutcome.Hidden));
+		// Held back, not hidden: a real person doesn't deny what they won't go into (user, 2026-12-02).
+		T.Run("guarded, trust far short: held back, never hidden", () =>
+			T.Eq(One(Item("a", m => { m.DisclosureValue = Disclosure.Guarded; m.TrustRequired = 0.4f; }), Ctx(Npc(), trust: 0.1f)), GateOutcome.Guarded));
+		T.Run("guarded with a cover line, trust short: the cover instead", () =>
+			T.Eq(One(Item("a", m => { m.DisclosureValue = Disclosure.Guarded; m.TrustRequired = 0.4f; m.Cover = "Had a bad patch."; }), Ctx(Npc(), trust: 0.1f)), GateOutcome.Hidden));
 		T.Run("guarded, far short but loose lips: held back", () =>
 			T.Eq(One(Item("a", m => { m.DisclosureValue = Disclosure.Guarded; m.TrustRequired = 0.4f; }), Ctx(Npc(), trust: 0.1f, loose: true)), GateOutcome.Guarded));
 		T.Run("secret, trust short: hidden, never 'held back'", () =>

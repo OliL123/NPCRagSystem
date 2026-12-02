@@ -161,7 +161,7 @@ public static class PeopleTests
 			var gate = KnowledgeGate.Run(new GateContext(w["keld"], new HashSet<string>(), 0.1f, false), Array.Empty<NpcMemory>(), _ => null);
 			gate.People = Block(w, "Got family?");
 			var p = PersonaBuilder.Build(w["keld"], knowledge: gate);
-			T.True(p.Contains("[PEOPLE IN YOUR LIFE]") && p.Contains("Rulvra (45), your wife"), "people block missing");
+			T.True(p.Contains("[PEOPLE IN YOUR LIFE") && p.Contains("say who they are to you") && p.Contains("Rulvra (45), your wife"), "people block missing");
 		});
 
 		// ── The reply check ──
