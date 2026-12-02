@@ -6,11 +6,19 @@ Status: **story being decided, nothing built** (2026-12-02). This is the whole f
 ## Decided
 
 - **The problem:** the Sleeping Hound's imported beer keeps coming up slightly short.
-- **The truth:** some of the rowdier village kids, mid-teens, sneak in at night and nick a little
-  because the town bores them. They take it out to some ruins in the forest, light a campfire and get
-  up to silly hijinks. Nothing serious; a typical village quabble.
-- **The job:** the town already knows the detective from odd jobs. He's hired cheap, because he has
-  little other work: food and board, which suits him well.
+- **The truth:** five of the rowdier village kids, mid-teens, three boys and two girls. The boys nick a
+  little beer at night because they want the girls to like them. They all take it out to some ruins in
+  the forest and light a campfire: gossip, truth or dare, and later on, spooky stories. Nothing
+  serious; a typical village quabble.
+- **The job:** the mayor hires him, cheap, because he has little other work: food and board, which
+  suits him well.
+- **His history here:** early in his career the city force sent him out to solve some murders in the
+  area. The mayor took a liking to him then, and has called on him for cases since. These cases are
+  his "odd jobs".
+- **The mayor** has heard about the trouble in the city, but knows him as a good man and is giving him
+  work to help him out.
+- **City police are not liked here.** Those who get sent tend to be uppity, look down on village folk,
+  and disrupt the folk way of life by breaking up traditions. He was the exception.
 - **One inn only.** Corin trusts Tanguy, the carter. He doesn't suspect him; he just has no idea what
   is happening.
 - **Catching them:** the player can spook the kids by pretending to be something in the woods.
@@ -24,7 +32,7 @@ Status: **story being decided, nothing built** (2026-12-02). This is the whole f
 
 | Step | Who or where | What the player learns | Opens |
 |---|---|---|---|
-| 1 | Corin | The job, and that the shortfall is small and regular | the case |
+| 1 | The mayor, then Corin | The job, then that the shortfall is small and regular | the case |
 | 2 | Tessa | Her accounts: only the imported beer, never money or food, and always found in the morning | it happens at night |
 | 3 | Tanguy | He counts the casks in with Corin, and they arrive full | it goes missing at the inn, not on the road |
 | 4 | Bren | His crew found a cold campfire at the ruins | the ruins |
@@ -34,6 +42,12 @@ Status: **story being decided, nothing built** (2026-12-02). This is the whole f
 - Steps 4 and 5 both lead to step 6, so one missed conversation can't block the case.
 - Aeddan starts at trust 0.3. Friendly talk on two separate days takes him past 0.4.
 - Loup makes a natural false lead: loud, drinks, always short of coin.
+- **The scare writes itself:** the player creeps up while the kids are telling a spooky story, and can
+  become the thing in the story.
+- Writing five full characters for one scene is a lot. One boy and one girl could be written in depth,
+  with the other three kept light.
+- The kids are kept innocent: crushes between themselves, dares and gossip, never flirting with the
+  player.
 
 ## Suggested: how the endings play
 
@@ -49,7 +63,12 @@ Status: **story being decided, nothing built** (2026-12-02). This is the whole f
   bring the beer.
 - **No ruins exist near Carvallen.** They need a place in the forest, and a line or two on what they are.
 - **No cellar exists as a place.**
-- **The kids need writing** as characters (Oliver).
+- **The kids and the mayor need writing** as characters (Oliver). Carvallen has no mayor yet.
+- **What the town knows about him.** Corin, Tessa, Bren and Sael each say he works for some city outfit
+  and won't say which. If he solved murders here ten years ago, the older ones would know. Suggested:
+  Corin, Tessa, Bren and Tanguy remember him from then; Sael (a visitor), Aeddan and Loup (children at
+  the time) and the Varennes (here four years) don't. Only the mayor has heard about his trouble, and
+  not the truth of it. He still flinches at his name, because he can't tell who has heard.
 - **Corin** needs to know about the shortfall and the job; the others need their piece of it.
 - **The opening** still has the amnesia version.
 
@@ -62,22 +81,21 @@ Status: **story being decided, nothing built** (2026-12-02). This is the whole f
 
 Clues, the journal, trust and flags already work.
 
-## Details Claude invented on 2026-11-29, for Oliver to keep or cut
+## Details Claude invented on 2026-11-29: to be replaced
 
-Oliver asked for the town to know him for odd jobs. These specific jobs were Claude's:
-
-- Corin: he fixed the bad hinge on the cellar door and wouldn't take a coin.
-- Tessa: he mends fences and brings the flour sacks in off the cart.
-- Bren: he covered two days on the crew when Dav turned his ankle.
-- Bren: a sawyer off the southern crew said his name, and he went quiet.
-
-If the hinge stays, it could be a joke: since he fixed it, nobody hears the kids going in.
+Oliver's "odd jobs" meant cases for the mayor. Claude had made up handyman work instead: Corin's cellar
+door hinge, Tessa's fences and flour sacks, two days on Bren's crew. Also invented: a sawyer off the
+southern crew saying his name, and him going quiet. Suggested: cut the handyman jobs, and keep the
+sawyer, which shows the flinch.
 
 ## Still to decide
 
-1. The kids: how many, their names, and what each is like. Young-sounding names free in
+1. The kids' names, and what each is like. Young-sounding names free in
    `Data/Lore/Name_Pool.md`: Teilo, Deri, Iestyn, Aeron (boys); Lowri, Nesta, Gwenno, Ffion (girls).
 2. What the ruins are, and whether the village has a story about them. A local ghost story would make
    the scare work, and would be a first small taste of the old beliefs.
-3. Keep or cut the invented details above.
-4. How the tutorial leads to the summons back to Antitheis.
+3. The mayor: name, age, and what they're like.
+4. Who in Carvallen knows he was city police (see above).
+5. Who breaks up the traditions: his own force, or the Paradigm Fists (the Excision's enforcers)? The
+   lore says the Fists rarely come this far north, so it could well be the ordinary city police.
+6. How the tutorial leads to the summons back to Antitheis.
